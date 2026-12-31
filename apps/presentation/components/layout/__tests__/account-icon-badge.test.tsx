@@ -18,6 +18,9 @@ jest.mock('@/features/cart/cart-badge', () => ({ CartBadge: () => null }))
 jest.mock('@/features/wishlist/wishlist-badge', () => ({
   WishlistBadge: () => null,
 }))
+jest.mock('@/features/store-config/store-config-provider', () => ({
+  useStoreConfig: () => ({ storeConfig: { signIn: true } }),
+}))
 
 describe('AccountIconBadge', () => {
   beforeEach(() => {

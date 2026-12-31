@@ -99,6 +99,18 @@ describe('commercetools list of ended sessions', () => {
     assert.equal(await service.isSessionEnded('c1', session('a')), true)
   })
 
+  it('never moves the end of all sessions back, as a retry with an older time would', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 3 * HOUR })
+    const { service } = setup()
+    await service.endSessions('c1')
+    t.mock.timers.setTime(HOUR)
+
+    await service.endSessions('c1')
+
+    const between = session('a', 2 * HOUR)
+    assert.equal(await service.isSessionEnded('c1', between), true)
+  })
+
   it('drops ids past their expiry at the next write', async () => {
     const { service, writes } = setup()
     await service.endSessions('c1', session('old', Date.now() - 48 * HOUR))

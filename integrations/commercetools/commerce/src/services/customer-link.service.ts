@@ -319,7 +319,9 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
           ),
           ...(session ? [[session.id, session.expiresAt]] : []),
         ]),
-        ...(!session && { allUntil: now }),
+        ...(!session && {
+          allUntil: Math.max(now, current?.value.allUntil ?? 0),
+        }),
       }
       try {
         await this.serverClientService

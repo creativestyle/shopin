@@ -134,6 +134,17 @@ describe('ChangePasswordForm', () => {
     )
   })
 
+  it('titles its card one level below the section heading', () => {
+    renderForm()
+
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: `${NS}.changePasswordTitle`,
+      })
+    ).toBeInTheDocument()
+  })
+
   it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
     renderForm()
 

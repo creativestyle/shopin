@@ -199,7 +199,7 @@ function FieldError({
       role='alert'
       data-slot='field-error'
       className={cn(
-        'flex items-center gap-1 text-red-600',
+        'flex items-center gap-1 text-red-700',
         { 'mt-2': errorMessage },
         className
       )}

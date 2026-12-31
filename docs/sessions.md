@@ -28,7 +28,7 @@ can't store such a list needs a store of its own for it, behind the same two met
 | Event                               | The platform's own sign-in                                                     | An outside sign-in                                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | Sign-out                            | The tokens this session holds are revoked; the mock ends the whole session     | The provider's tokens are revoked, and this session goes on the list                                                         |
-| Password change in the shop         | Every session of the customer                                                  | Every session of the customer                                                                                                |
+| Password change in the shop         | Every session of the customer                                                  | Every session, if the customer has a password at the commerce platform (below)                                               |
 | Password reset through the shop     | Every session of the customer                                                  | Every session, when the integration's reset answers `externalId`                                                             |
 | Password reset at the provider only | Does not apply                                                                 | The BFF does not hear of it: the session ends when its access token runs out, if the provider then refuses the refresh token |
 | Maximum lifetime                    | `SESSION_MAX_LIFETIME_HOURS` after the sign-in, 30 days unless set (1 to 4800) | The same                                                                                                                     |
@@ -43,6 +43,9 @@ can't store such a list needs a store of its own for it, behind the same two met
   After it the shopper is a guest, and finds their cart again after signing in. Guests have no maximum lifetime.
 - **A new password at commercetools ends the other devices with a short delay:** commercetools calls the invalidation
   [eventually consistent](https://docs.commercetools.com/api/customers-apis-overview) and names no duration.
+- **With an outside sign-in on commercetools, a password change in the shop** works only for a customer that has a
+  commercetools password (an account from before it was linked), and changes that one, not the provider's. For any other
+  customer it fails, and no session ends. The reset through the shop is the way to change the provider's password.
 - **On commercetools, a password change uses the reset flow**, the only one documented to end tokens. It sends messages
   a shop may mail on, and does not cover customers limited to specific stores: see
   [Password change](../integrations/commercetools/commerce/README.md#password-change).

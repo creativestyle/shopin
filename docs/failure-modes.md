@@ -56,6 +56,9 @@ shopper sees, which code handles it, and which test shows it. A row whose behavi
 | The list of ended sessions can't be read | The request fails with commerce's own error (503, 504); the shopper stays signed in and can try again.                                    | `apps/bff/src/common/token-management/token-refresh.interceptor.ts` `dropEndedSession`  | `auth-swap.test.mjs` ("a list of ended sessions that cannot be read …") |
 | The list can't be written                | Sign-out and a new password work as usual; the BFF logs a warning, and the sessions it should have ended last until the maximum lifetime. | `auth.service.ts`; `apps/bff/src/features/customer/customer.service.ts` `revokeSession` | `auth-end-sessions.spec.ts` ("of the list is logged once …")            |
 
+On commercetools, an API client without the scope `manage_key_value_documents` can't read the list either: the BFF starts
+with only a warning, then answers 500 to every signed-in customer, cart, order, payment and wishlist request.
+
 ## CMS: Contentful
 
 | Case          | What the shopper sees                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Code                                                                                                                                                                                                                                                                                                                          | Test                                                                                                                                                                                                       |
@@ -94,6 +97,6 @@ classifier (no breaker). Otherwise only the BFF in front of them can fail:
 
 ## Hosting router
 
-The hosting platform's router in front of the storefront and the BFF (deployment configuration outside this
-repository). Down, slow, rate-limited or failing: the shopper sees the router's own error page, since no shop code
-runs. Bad data does not apply. **Untested, outside this repository.**
+The hosting platform's router in front of the storefront and the BFF (on Upsun: the routes in
+`infra/upsun/config.yaml`). Down, slow, rate-limited or failing: the shopper sees the router's own error page, since
+no shop code runs. Bad data does not apply. **Untested: no test makes the router fail.**

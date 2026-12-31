@@ -416,6 +416,7 @@ function generatedConfig(shop) {
     HEADER,
     "export const config = {",
     `  demo: ${shop.demo},`,
+    ...(shop.allowDemoInProduction ? ["  allowDemoInProduction: true,"] : []),
     ...(Object.keys(shop.own).length
       ? [`  categories: ${JSON.stringify(Object.keys(shop.own))} as const,`]
       : []),

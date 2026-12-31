@@ -23,6 +23,7 @@ import {
   notFoundPage,
   openRoute,
   pickOtherVariant,
+  productList,
   productPage,
   sendsNoBffRequest,
   readCartLineNames,
@@ -40,6 +41,18 @@ test.describe('Error states', { tag: '@errors' }, () => {
       expect(response?.status(), 'status of the unknown product').toBe(404)
       await expect(notFoundPage.heading(page)).toBeVisible()
       await expect(productPage.addToBasket(page)).toHaveCount(0)
+    }
+  )
+
+  test(
+    'an unknown category URL shows the not-found page with status 404',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      const response = await page.goto(ROUTES.unknownCategory)
+
+      expect(response?.status(), 'status of the unknown category').toBe(404)
+      await expect(notFoundPage.heading(page)).toBeVisible()
+      await expect(productList.tiles(page)).toHaveCount(0)
     }
   )
 

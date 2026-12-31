@@ -35,7 +35,7 @@ function getHomepageComponents(
     {
       type: 'productCarousel',
       title: 'Featured products',
-      categorySlug: 'furniture',
+      categorySlug: 'women',
     },
     {
       type: 'headline',

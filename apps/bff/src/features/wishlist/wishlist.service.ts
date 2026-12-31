@@ -130,6 +130,10 @@ export class WishlistService extends BaseAuthenticatedService {
   async getGuestWishlistItemsForMerge(): Promise<
     Array<{ productId: string; variantId?: string }>
   > {
+    // A signed-in session's list is that customer's own, and sign-in does not check whether the session was ended
+    if (await this.isLoggedIn()) {
+      return []
+    }
     try {
       const guestWishlist = await this.getWishlist()
       if (!guestWishlist) {

@@ -43,6 +43,9 @@ export function resolveIntegrations(
   env: Readonly<Record<string, string | undefined>> = {}
 ): ResolvedIntegrations {
   const resolved = resolveInstalled(shopConfig, packages)
+  if (env.NODE_ENV === 'production') {
+    refuseDemo(resolved)
+  }
   // Why each integration is left out: the required variables it lacks (an empty one counts as unset)
   const left = new Map<InstalledIntegration, string>()
   for (const installed of resolved.all) {
@@ -97,6 +100,7 @@ export function resolveIntegrations(
   )
   const config: Record<string, unknown> = {
     demo: true,
+    allowDemoInProduction: resolved.shop.allowDemoInProduction,
     categories: Object.keys(resolved.shop.own),
     returns: resolved.shop.returns,
   }
@@ -118,6 +122,25 @@ export function resolveIntegrations(
       packages.filter((installed) => !left.has(installed))
     ),
     leftOut,
+  }
+}
+
+/** Production serves no demo and no mock (its payments are approved without money), unless the config allows it. */
+function refuseDemo({ shop, all }: ResolvedIntegrations) {
+  const found = [
+    ...(shop.demo ? ['the demo (Fix: npm run use demo off)'] : []),
+    ...all
+      .filter(({ integration }) => integration.descriptor.mock)
+      .map(
+        ({ id, integration }) =>
+          `${integration.descriptor.category} "${id}", a mock integration (Fix: npm run use ${integration.descriptor.category} <integration>)`
+      ),
+  ]
+  if (found.length && !shop.allowDemoInProduction) {
+    throw new Error(
+      `The BFF does not start with NODE_ENV=production on:\n${found.map((f) => `  - ${f}`).join('\n')}\n` +
+        'Only for a demo store: set allowDemoInProduction: true in config/shop/shopin.config.ts and run npm run setup.'
+    )
   }
 }
 

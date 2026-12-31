@@ -78,7 +78,6 @@ export class ProductSearchService {
         return {
           ...product,
           name,
-          slug: faker.helpers.slugify(name).toLocaleLowerCase(),
           image: { ...product.image, alt: name },
         }
       }

@@ -26,6 +26,8 @@ import {
 } from '../journeys/support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
+// The sign-in, sign-up and password pages: a shop without sign-in has none
+const SIGN_IN_TAGS = [...TAGS, '@sign-in']
 
 test.describe('Storefront routes', { tag: '@smoke' }, () => {
   test('home', { tag: TAGS }, async ({ page }) => {
@@ -82,19 +84,19 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
     }
   )
 
-  test('sign-in', { tag: TAGS }, async ({ page }) => {
+  test('sign-in', { tag: SIGN_IN_TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.signIn)
 
     await expect(authPages.signInButton(page)).toBeVisible()
   })
 
-  test('sign-up', { tag: TAGS }, async ({ page }) => {
+  test('sign-up', { tag: SIGN_IN_TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.signUp)
 
     await expect(authPages.signUpButton(page)).toBeVisible()
   })
 
-  test('forgot password', { tag: TAGS }, async ({ page }) => {
+  test('forgot password', { tag: SIGN_IN_TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.forgotPassword)
 
     await expect(authPages.sendResetLinkButton(page)).toBeVisible()
@@ -110,13 +112,17 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
     }
   )
 
-  test('reset password asks for its token', { tag: TAGS }, async ({ page }) => {
-    await openRoute(page, ROUTES.resetPassword)
+  test(
+    'reset password asks for its token',
+    { tag: SIGN_IN_TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.resetPassword)
 
-    await expect(authSubpages.resetPasswordTokenRequired(page)).toBeVisible()
-  })
+      await expect(authSubpages.resetPasswordTokenRequired(page)).toBeVisible()
+    }
+  )
 
-  test('forgot password success', { tag: TAGS }, async ({ page }) => {
+  test('forgot password success', { tag: SIGN_IN_TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.forgotPasswordSuccess)
 
     await expect(authSubpages.forgotPasswordSuccess(page)).toBeVisible()
@@ -124,7 +130,7 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
 
   test(
     'sign-up success sends a visitor who did not register home',
-    { tag: TAGS },
+    { tag: SIGN_IN_TAGS },
     async ({ page }) => {
       await page.goto(ROUTES.signUpSuccess(PLACEHOLDER_IDS.token))
 
@@ -132,9 +138,13 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
     }
   )
 
-  test('verify e-mail asks for its token', { tag: TAGS }, async ({ page }) => {
-    await page.goto(ROUTES.verifyEmail)
+  test(
+    'verify e-mail asks for its token',
+    { tag: SIGN_IN_TAGS },
+    async ({ page }) => {
+      await page.goto(ROUTES.verifyEmail)
 
-    await expect(authSubpages.verifyEmailTokenRequired(page)).toBeVisible()
-  })
+      await expect(authSubpages.verifyEmailTokenRequired(page)).toBeVisible()
+    }
+  )
 })

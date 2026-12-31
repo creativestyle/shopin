@@ -136,7 +136,8 @@ export class CommercetoolsCustomerService {
 
   /**
    * Checks the current password, then sets the new one through the reset flow: commercetools documents only for a
-   * reset that it ends every access and refresh token of the customer. A step that fails leaves the old password.
+   * reset that it ends every access and refresh token of the customer. A step that is refused leaves the old password;
+   * a reset whose answer is lost may have set the new one.
    */
   async changeCustomerPassword({
     currentPassword,

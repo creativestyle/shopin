@@ -94,6 +94,10 @@ jobs:
       - name: Clean install
         run: npm ci
 
+      # ci.yml lints the packages of the committed config only; here the leg's own are installed
+      - name: Lint
+        run: npm run lint
+
       - name: Config check
         run: npm run config:check
 

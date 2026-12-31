@@ -339,6 +339,35 @@ test(
 )
 
 test(
+  "a sign-in with a signed-out session's cookies does not take that customer's wishlist along",
+  CASES,
+  async () => {
+    const device = await ada()
+    await device.post('/bff/wishlist/items', { productId: 'private-product' })
+    const copy = browser()
+    device.jar.forEach((value, name) => copy.jar.set(name, value))
+    await device.post('/bff/auth/logout', {})
+    // sign-in reads a wishlist to merge only with a guest's cookie, which whoever holds the copy can add
+    const guest = browser()
+    await guest.post('/bff/wishlist/items', { productId: 'guest-product' })
+    const guestList = [...guest.jar].find(([n]) =>
+      n.startsWith('wishlist-guest')
+    )
+    copy.jar.set(...guestList)
+
+    const signedIn = await copy.post('/bff/auth/login', {
+      email: 'kay@example.com',
+      password: 'Secret123!',
+    })
+    assert.equal(signedIn.status, 200)
+
+    const { body } = await copy.get('/bff/wishlist')
+    const products = body.items.map((i) => i.product.id)
+    assert.ok(!products.includes('private-product'), products.join())
+  }
+)
+
+test(
   'a password reset at the stand-in ends every device, and the answer does not name the person',
   CASES,
   async () => {

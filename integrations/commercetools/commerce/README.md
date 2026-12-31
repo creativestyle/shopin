@@ -40,6 +40,8 @@ Only when the shop can serve a request without commercetools' own sign-in (an ou
 | `view_shipping_methods` or `view_orders` | Shipping methods for a cart                                                                      |
 | `manage_key_value_documents`             | The list of ended sessions, a Custom Object per customer ([Sessions](../../../docs/sessions.md)) |
 
+With an outside sign-in, `manage_key_value_documents` is not optional: without it the BFF starts with only a warning in the log, and then answers 500 to every signed-in customer, cart, order, payment and wishlist request. Add it before you update an existing shop.
+
 Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields)):
 
 | Scopes       | Used for                                         |

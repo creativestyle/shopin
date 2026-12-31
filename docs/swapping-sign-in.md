@@ -40,11 +40,15 @@ A handover from a sign-in that does not require the configured commerce is ignor
 npm run use auth <integration>
 ```
 
-Leaving the `auth` line out of the shop config runs the shop without sign-in. A sign-in SHOPin has no package for
-is a new package `integrations/<vendor>/auth`: its port (`Port<'auth'>`, `getAuthServices()`) serves the services
-in `AllAuthServices` (`core/contracts/src/core/data-source-interfaces.ts`). `integrations/mock/auth` is the smallest
-one to start from, but it is the mock's own sign-in. In a copy for an outside sign-in:
+Leaving the `auth` line out of the shop config (`npm run use auth none`) runs the shop for guests only: the storefront
+shows no sign-in, sign-up or account link, checkout goes straight to billing, and the sign-in, sign-up, password and
+account pages answer 404. The BFF tells the storefront through `GET /bff/store-config` (`signIn`). A sign-in SHOPin
+has no package for is a new package `integrations/<vendor>/auth`: its port (`Port<'auth'>`, `getAuthServices()`)
+serves the services in `AllAuthServices` (`core/contracts/src/core/data-source-interfaces.ts`).
+`integrations/mock/auth` is the smallest one to start from, but it is the mock's own sign-in. In a copy for an outside
+sign-in:
 
+- drop `mock: true` from the descriptor: with it the BFF does not start in production;
 - drop `requires` from the descriptor: without it, the sign-in is linked as above and works with any commerce whose
   `CustomerLinkService` finds and creates customers;
 - drop `@integrations/mock-core` (another vendor's core, which the boundary lint refuses) and its module: accounts

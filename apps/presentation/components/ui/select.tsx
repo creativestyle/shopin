@@ -267,6 +267,7 @@ function Select({
   disabled = false,
   required = false,
   invalid = false,
+  autoComplete,
   onValueChange,
 }: {
   label: string
@@ -275,6 +276,8 @@ function Select({
   disabled?: boolean
   required?: boolean
   invalid?: boolean
+  /** Autofill token of the native select Radix renders inside a form. */
+  autoComplete?: string
   onValueChange?: (value: string) => void
 }) {
   const { isInvalid, describedBy } = useFieldValidation({
@@ -284,6 +287,7 @@ function Select({
     <SelectRoot
       value={value}
       disabled={disabled}
+      autoComplete={autoComplete}
       onValueChange={onValueChange}
     >
       <SelectTrigger
