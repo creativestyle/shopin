@@ -203,6 +203,7 @@ describe('AlgoliaSearchService store assortment', () => {
     const client = {
       searchSingleIndex,
       getSettings: mock.fn(async () => ({})),
+      getObject: mock.fn(async () => ({})),
     }
     const service = new AlgoliaSearchService(client as never, 'products')
     const sentFacetFilters = () =>

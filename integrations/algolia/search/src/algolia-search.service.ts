@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
@@ -34,6 +35,10 @@ import {
   resolveAlgoliaSortIndex,
 } from './mappers/algolia-query-utils'
 import { buildAlgoliaAssortmentFilter } from './mappers/algolia-assortment'
+import {
+  FACET_LIST_ID,
+  type buildFacetListRecord,
+} from './mappers/algolia-facet-list'
 
 /** Algolia pages only the first `paginationLimitedTo` hits: its default, which the index sync leaves as it is */
 const PAGINATION_LIMITED_TO = 1_000
@@ -46,6 +51,7 @@ const isKeywordsNotSearchable = (error: unknown) =>
   /\bsearchKeywords_\w+/.test((error as Error).message)
 
 export class AlgoliaSearchService implements SearchProvider {
+  private readonly logger = new Logger(AlgoliaSearchService.name)
   private attributeMetadataCache: AttributeMetadata[] | null = null
   private attributeMetadataCachedAt = 0
   private keywordsRefusedAt = 0
@@ -64,17 +70,18 @@ export class AlgoliaSearchService implements SearchProvider {
     }
 
     try {
-      const settings = await this.client.getSettings({
-        indexName: this.indexName,
-      })
-      const userData = settings.userData as
-        | { filterableAttributes?: AttributeMetadata[] }
-        | undefined
-      this.attributeMetadataCache = userData?.filterableAttributes ?? []
-    } catch {
-      // getSettings requires the `settings` ACL which search-only API keys
-      // do not have. Fall back to empty metadata — search still works, but
-      // facet labels won't be enriched with display names.
+      const list = await this.client.getObject<
+        Partial<ReturnType<typeof buildFacetListRecord>>
+      >({ indexName: this.indexName, objectID: FACET_LIST_ID })
+      this.attributeMetadataCache = list.filterableAttributes ?? []
+    } catch (error) {
+      // The search still answers, without attribute facets and filters
+      this.logger.warn(
+        { err: error },
+        (error as { status?: number }).status === 404
+          ? 'The Algolia index has no facet list, so search has no attribute facets and filters: run npm run sync -w @integrations/algolia-search'
+          : 'The Algolia facet list could not be read: search has no attribute facets and filters for 5 minutes'
+      )
       this.attributeMetadataCache = []
     }
     this.attributeMetadataCachedAt = Date.now()
