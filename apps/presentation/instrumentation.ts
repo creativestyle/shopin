@@ -1,7 +1,7 @@
 /**
  * Runs once before the server takes requests. Under `next start` Next only logs an error thrown here and keeps
- * serving, so an invalid SITE_URLS (or FRONTEND_URL without it) or a maintenance value the proxy cannot read exits
- * the process itself, naming the variable, instead of failing every page.
+ * serving, so an invalid SITE_URLS (or FRONTEND_URL without it), a BFF_INTERNAL_SECRET no header can carry or a
+ * maintenance value the proxy cannot read exits the process itself, naming the variable, instead of failing every page.
  *
  * Next.js emits its own spans once a tracer provider is registered; this registers one only when an OTLP endpoint
  * is configured (OTEL_EXPORTER_OTLP_ENDPOINT), so by default nothing leaves the process.
@@ -9,10 +9,13 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { getSiteUrls } = await import('@/lib/site-url')
+    const { readInternalSecret } =
+      await import('@/lib/bff/core/internal-secret')
     const { createMaintenance } = await import('@/lib/maintenance')
     const { isSiteHttps } = await import('@/lib/draft-mode')
     try {
       getSiteUrls()
+      readInternalSecret()
       createMaintenance(process.env, isSiteHttps())
     } catch (error) {
       const { logger } = await import('@/lib/logger')
