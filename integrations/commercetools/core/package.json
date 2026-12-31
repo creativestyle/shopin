@@ -16,8 +16,8 @@
     "test": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false && node --test --test-timeout=10000 \".test/**/*.{spec,test}.js\""
   },
   "dependencies": {
-    "@commercetools/platform-sdk": "^8.13.0",
-    "@commercetools/ts-client": "^4.1.0",
+    "@commercetools/platform-sdk": "^9.11.0",
+    "@commercetools/ts-client": "^5.2.0",
     "@config/constants": "*",
     "@core/integration-kit": "*",
     "zod": "^4.6.7"

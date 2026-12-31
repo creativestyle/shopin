@@ -7,7 +7,6 @@ import {
   Optional,
   Scope,
 } from '@nestjs/common'
-import type { ProductProjection } from '@commercetools/platform-sdk'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { CommercetoolsStores } from '../config/stores'
@@ -50,6 +49,7 @@ import {
 } from '@integrations/commercetools-core'
 import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
 import { fetchLineItemProducts } from '../helpers/line-item-products'
+import { withVariants } from '../helpers/standalone-variants'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
 import {
@@ -59,6 +59,7 @@ import {
 import {
   CartApiResponseSchema,
   DISCOUNT_EXPAND,
+  LineItemProductReadSchema,
   type CartApiResponse,
 } from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
@@ -525,13 +526,15 @@ export class CartService {
   ): Promise<CartResponse> {
     const line = { productId, variantId, quantity: quantity ?? 1 }
     const language = await this.getCurrentLanguage()
-    let product: Promise<ProductProjection | undefined> | undefined
-    const readProduct = () => (product ??= this.publishedProduct(productId))
+    const variantNumber = toVariantNumber(variantId)
+    let product: ReturnType<typeof this.publishedProduct> | undefined
+    const readProduct = () =>
+      (product ??= this.publishedProduct(productId, variantNumber, true))
     // Before the stock check, so a variant outside the assortment is refused as not sold
     const offeredId = await this.offeredVariantId(
       language,
       productId,
-      toVariantNumber(variantId),
+      variantNumber,
       readProduct
     )
     const checkStock = () =>
@@ -550,25 +553,39 @@ export class CartService {
     )
   }
 
-  /** The published product; undefined when there is none (the add refuses it). */
+  /**
+   * The published product; undefined when there is none (the add refuses it). On a Modular project with only the
+   * variant `variantId`, every one when none is given, and with their stock when asked for.
+   */
   private async publishedProduct(
-    productId: string
-  ): Promise<ProductProjection | undefined> {
-    return this.serverClientService
-      .getClient()
+    productId: string,
+    variantId: number | undefined,
+    stock = false
+  ) {
+    const client = this.serverClientService.getClient()
+    const read = await client
       .productProjections()
       .withId({ ID: productId })
       .get({ queryArgs: { staged: false } })
       .execute()
       .then(
-        ({ body }) => body,
+        ({ body }) => [LineItemProductReadSchema.parse(body)],
         (error: unknown) => {
           if (isNotFoundError(error)) {
-            return undefined
+            return []
           }
           throw error
         }
       )
+    const [product] = await withVariants(client, read, {
+      read: variantId === undefined ? 'all' : [variantId],
+      stock,
+    })
+    // commercetools takes no add of a standalone product alone, and there is no variant to name
+    if (read.length > 0 && !product && variantId === undefined) {
+      throw new LineItemNotSoldError()
+    }
+    return product
   }
 
   /**
@@ -577,7 +594,7 @@ export class CartService {
    */
   private async checkStock(
     cartId: string,
-    readProduct: () => Promise<ProductProjection | undefined>,
+    readProduct: () => ReturnType<typeof this.publishedProduct>,
     variantId: number | undefined,
     added: number
   ): Promise<number | undefined> {
@@ -687,11 +704,16 @@ export class CartService {
     language: string,
     productId: string,
     variantId: number | undefined,
-    readProduct = () => this.publishedProduct(productId)
+    readProduct = () => this.publishedProduct(productId, variantId)
   ): Promise<number | undefined> {
     const assortment = await this.stores.assortment(language)
     if (assortment.kind === 'all') {
-      return variantId
+      if (variantId !== undefined) {
+        return variantId
+      }
+      // A Classic product alone is an add of its master variant; a standalone one's variant has to be named
+      const product = await readProduct()
+      return product?.standalone && product.masterVariant.id
     }
     const refused = new BadRequestException(
       `Product ${productId}${variantId ? ` variant ${variantId}` : ''} is not in the assortment of commercetools Store "${assortment.storeKey}"`

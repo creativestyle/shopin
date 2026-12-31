@@ -17,7 +17,7 @@
     "@integrations/commercetools-core": "*"
   },
   "devDependencies": {
-    "@commercetools/platform-sdk": "^8.13.0",
+    "@commercetools/platform-sdk": "^9.11.0",
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
     "@core/typescript-config": "*"

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { ConfigService } from '@nestjs/config'
 import { commercetoolsTimeoutMs, isCommercetoolsRead } from '../http-client'
 import { ServerClientService } from '../server-client.service'
+import { classifyCommercetoolsError } from '../errors'
 import { createTokenClient } from '../token-client'
 import type { Client } from '../client'
 
@@ -118,4 +119,33 @@ describe('commercetools clients retry reads only', () => {
 
     assert.equal(tokenAnswers, 3)
   })
+
+  /** The status and the kind of the error a read by id ends with when every host gives this answer */
+  async function failure(client: Client, body: string | null, status: number) {
+    global.fetch = (async () => new Response(body, { status })) as typeof fetch
+    const request = client.carts().withId({ ID: '1' })
+    const error: unknown = await (body ? request.get() : request.head())
+      .execute()
+      .then(
+        () => assert.fail('expected the call to fail'),
+        (e: unknown) => e
+      )
+    const { statusCode } = error as { statusCode?: number }
+    return [statusCode, classifyCommercetoolsError(error)]
+  }
+  const HTML = '<html>proxy</html>'
+  const GONE = '{"message":"gone","errors":[{"code":"ResourceNotFound"}]}'
+  const badGateway = [undefined, 'bad-gateway']
+
+  for (const [name, client, body, status, expected] of [
+    ['an HTML 400 is no refusal', shopperClient, HTML, 400, badGateway],
+    ['an HTML 404 is no missing cart', shopperClient, HTML, 404, badGateway],
+    ['a token host’s HTML 503', serverClient, HTML, 503, badGateway],
+    ['a JSON 404', shopperClient, GONE, 404, [404, 'not-found']],
+    ['a HEAD’s 404', shopperClient, null, 404, [404, undefined]],
+  ] as const) {
+    it(`${name}: ${expected.map(String).join(', ')}`, async () => {
+      assert.deepEqual(await failure(client(), body, status), expected)
+    })
+  }
 })

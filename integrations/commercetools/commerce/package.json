@@ -29,7 +29,7 @@
     "test:routes": "npm run test:build && node --test --test-concurrency=1 --test-timeout=60000 \".test/__tests__/*.routes.js\""
   },
   "dependencies": {
-    "@commercetools/platform-sdk": "^8.13.0",
+    "@commercetools/platform-sdk": "^9.11.0",
     "@config/constants": "*",
     "@core/contracts": "*",
     "@core/i18n": "*",
