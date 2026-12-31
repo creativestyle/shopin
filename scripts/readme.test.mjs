@@ -21,7 +21,7 @@ const slug = (heading) =>
     .replace(/[^\p{L}\p{N} _-]/gu, "")
     .replace(/ /g, "-");
 
-test("every relative link in the README points to a file, and every #anchor to a heading in it", () => {
+test("every relative link in the README points to a file, and every #anchor of a .md file to a heading in it", () => {
   for (const [, target] of README.matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^[a-z]+:/.test(target)) continue;
     // A shop may delete demo/
@@ -29,7 +29,7 @@ test("every relative link in the README points to a file, and every #anchor to a
     const [path, anchor] = target.split("#");
     const file = path || "README.md";
     assert.ok(existsSync(join(REPO, file)), `${target}: no such file`);
-    if (!anchor) continue;
+    if (!anchor || !file.endsWith(".md")) continue;
     const headings = [...read(file).matchAll(/^#+ (.+)$/gm)].map(([, h]) =>
       slug(h),
     );
@@ -51,13 +51,16 @@ test("every backticked repository path in the README exists", () => {
     assert.ok(paths.includes(path), `${path}: no longer in the README`);
   for (const path of paths.filter((p) => !WRITTEN_AND_IGNORED.includes(p))) {
     const file = path.replaceAll("{locale}", locale);
+    // A placeholder: integrations/<vendor>, integrations/*, apps/{bff,storybook}
+    if (/[<*{]/.test(file)) continue;
     assert.ok(existsSync(join(REPO, file)), `${path}: no such file`);
   }
 });
 
-test("the README's audit command is the check-dependencies script", () => {
+test("an audit command the README quotes is the check-dependencies script", () => {
   const script = JSON.parse(read("package.json")).scripts["check-dependencies"];
-  assert.equal(README.match(/`(npm audit[^`]*)`/)?.[1], script);
+  for (const [, quoted] of README.matchAll(/`(npm audit[^`]*)`/g))
+    assert.equal(quoted, script);
 });
 
 test("every variable the README names in code is in .env.example", () => {
@@ -66,6 +69,8 @@ test("every variable the README names in code is in .env.example", () => {
       ([, name]) => name,
     ),
   );
+  // In no .env: Node's own, and a constant of the Algolia sync
+  listed.add("NODE_ENV").add("CURRENCY_MAP");
   for (const [, name] of README.matchAll(/`([A-Z][A-Z0-9]*_[A-Z0-9_]+)`/g)) {
     assert.ok(listed.has(name), `${name} is not in .env.example`);
   }

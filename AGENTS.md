@@ -38,7 +38,8 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   commercetools/core/       # What the commercetools parts share: server client, error helpers (no category)
   commercetools/commerce/   # Product catalog, cart, checkout, navigation
   commercetools/auth/       # Customer auth (OAuth 2.0, password grant)
-  algolia/search/           # Product search (Algolia) — wired via the commercetools-algolia-set data source
+  commercetools/bootstrap/  # Sets up an empty commercetools project, by its bootstrap command (no category)
+  algolia/search/           # Product search (Algolia); needs commercetools commerce
   contentful/cms/           # CMS content (pages, layout) via GraphQL
   contentful/demo/          # Content model and demo content as one snapshot, loaded by its demo-data command
   mock/core/                # What the mock parts share: in-memory customers and sessions (no category)

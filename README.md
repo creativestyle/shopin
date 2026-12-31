@@ -141,7 +141,8 @@ The payment contract (`paymentContract`, same file) runs against the mock paymen
 
 1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in the shop config's `storeKeys` (e.g. `'fr-FR': 'fr-store'`), else in `COMMERCETOOLS_STORE_KEYS`; a language with neither stops the BFF at start. See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
 2. **Translations** — add `core/i18n/{locale}.json`, then import it and add it to the maps in `apps/bff/src/features/i18n/i18n.service.ts` and `apps/presentation/lib/maintenance.ts`. With the mock commerce integration, also add the language to `integrations/mock/commerce/src/services/store-config.service.ts`, `integrations/mock/commerce/src/generators/shopin-search-catalogue.ts` and `integrations/mock/commerce/src/generators/shopin-category-tree.ts`.
-3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
+3. **Algolia** _(if used)_ — add the language to `LANGUAGES` and its currency to `CURRENCY_MAP` in `integrations/algolia/search`, then run the sync again (`npm run sync -w @integrations/algolia-search`).
+4. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 
 ## How integrations work
 

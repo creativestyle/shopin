@@ -14,7 +14,7 @@
     "test": "jest && npm run test:boot",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:debug": "node --inspect ../../node_modules/jest/bin/jest.js --runInBand",
+    "test:debug": "node ${TEST_DEBUG_INSPECT:---inspect-brk} ../../node_modules/jest/bin/jest.js --runInBand",
     "test:boot": "nest build && node --test --test-timeout=30000 test/*.test.mjs"
   },
   "dependencies": {

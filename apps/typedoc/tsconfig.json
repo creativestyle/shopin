@@ -1,7 +1,10 @@
 {
   "extends": "@core/typescript-config/base.json",
   "compilerOptions": {
-    "paths": { "@core/contracts/*": ["../../core/contracts/src/*"] }
+    "paths": {
+      "@config/constants": ["../../config/constants/src"],
+      "@core/contracts/*": ["../../core/contracts/src/*"]
+    }
   },
   "include": ["../../core/contracts/"],
   "exclude": ["node_modules", "dist", "docs"]
