@@ -28,7 +28,7 @@ const baseProduct: ProductDetailsResponse = {
   variantId: '1',
   name: 'Shirt',
   slug: 'shirt',
-  description: '',
+  description: { nodeType: 'document' },
   gallery: { images: [] },
 }
 

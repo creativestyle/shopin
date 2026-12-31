@@ -250,23 +250,19 @@ export class CartService extends BaseAuthenticatedService {
   async applyDiscountCode(
     request: ApplyDiscountCodeRequest
   ): Promise<CartResponse> {
-    const cartId = await this.getOrCreateCartId()
-    try {
-      return await this.checkAndAddDiscountCode(cartId, request.code)
-    } catch (error) {
-      if (!(error instanceof CartVersionConflictError)) {
-        throw error
-      }
-    }
-    // The cart changed since the check; re-run it once against the new state.
-    try {
-      return await this.checkAndAddDiscountCode(cartId, request.code)
-    } catch (error) {
-      if (error instanceof CartVersionConflictError) {
-        throw new ConflictException()
-      }
-      throw error
-    }
+    return this.withCartId(
+      (cartId) =>
+        this.checkAndAddDiscountCode(cartId, request.code).catch(
+          (error: unknown) => {
+            if (!(error instanceof CartVersionConflictError)) {
+              throw error
+            }
+            // The cart changed since the check; re-run it once against the new state.
+            return this.checkAndAddDiscountCode(cartId, request.code)
+          }
+        ),
+      { retry: false }
+    )
   }
 
   private async checkAndAddDiscountCode(
@@ -285,12 +281,10 @@ export class CartService extends BaseAuthenticatedService {
 
     try {
       // The checked version makes check and write atomic: a parallel apply gets a conflict.
-      return this.remembered(
-        await cartService.addDiscountCode(cartId, code, {
-          replaceDiscountCodeIds: staleCodeIds,
-          expectedVersion: cart.version,
-        })
-      )
+      return await cartService.addDiscountCode(cartId, code, {
+        replaceDiscountCodeIds: staleCodeIds,
+        expectedVersion: cart.version,
+      })
     } catch (error) {
       if (error instanceof DiscountCodeError) {
         throw new FrontendSafeException(error.reason)
@@ -302,14 +296,14 @@ export class CartService extends BaseAuthenticatedService {
   async removeDiscountCode(
     request: RemoveDiscountCodeRequest
   ): Promise<CartResponse> {
-    const cartId = await this.getOrCreateCartId()
-    const cartService = this.getCartService()
-    return this.remembered(
-      await cartService.removeDiscountCode(
-        cartId,
-        request.discountCodeId,
-        ...this.atKnownVersion(cartId)
-      )
+    return this.withCartId(
+      (cartId) =>
+        this.getCartService().removeDiscountCode(
+          cartId,
+          request.discountCodeId,
+          ...this.atKnownVersion(cartId)
+        ),
+      { retry: false }
     )
   }
 

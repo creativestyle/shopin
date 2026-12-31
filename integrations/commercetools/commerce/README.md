@@ -45,6 +45,12 @@ Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields))
 | ------------ | ------------------------------------------------ |
 | `view_types` | The cart Type's id, to tell it from another Type |
 
+Only when `PRODUCT_ATTRIBUTE_GROUPS` names a group (see [Product description and attributes](#product-description-and-attributes)):
+
+| Scopes                  | Used for                               |
+| ----------------------- | -------------------------------------- |
+| `view_attribute_groups` | The groups' names and their attributes |
+
 Scopes count literally: commercetools advises not to rely on one scope implying another.
 
 ## Configuring stores and shipping destinations
@@ -81,9 +87,17 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 
+## Product description and attributes
+
+The **description** may be plain text or the HTML the Merchant Center's rich text editor writes. The BFF turns both into SHOPin's neutral rich text (`src/helpers/description-to-rich-text.ts`): paragraphs, headings (as h3 to h6), lists, quotes, rules, bold, italic, underline and code stay. Of any other tag, links and images included, only the text stays; scripts and styles go with their content, and no attribute is read. In plain text each line is a paragraph, and lines starting with `- `, `* ` or `•` are a list.
+
+**Attributes** show only from the attribute groups the shop names, so an internal one (a purchase price, say) is not published by accident. Name the groups' keys, in display order, in `PRODUCT_ATTRIBUTE_GROUPS` (`integrations/commercetools/core/src/shop-scopes.ts`, empty by default) and give the API client `view_attribute_groups`. Each group needs a key in the Merchant Center; names and labels show in the shopper's language, and an attribute in two named groups shows in the first. A text attribute with the input hint `MultiLine` (care instructions, for example) becomes a section of its own, read like the description. References, nested attributes and empty values are left out. A variant attribute shoppers choose by is on the page whatever its group.
+
+The groups are read once and again after 5 minutes. A read that fails (a missing scope, for example) is logged as `Failed to read commercetools attribute groups.` and tried again after 60 seconds: the page shows the groups read before, or no attributes. A named key the project does not have is logged by name.
+
 ## Product Tailoring
 
-A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
+A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description, attributes or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, [shown attributes](#product-description-and-attributes), gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, categories and the attributes shoppers choose a variant by, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
 
 Limits:
 
@@ -172,17 +186,29 @@ What else the project lacks is named in one error before any test runs. The gues
 
 ### Store assortment through the BFF routes
 
-`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
+`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections, the [customer groups](#customer-groups) of a signed-in member and a guest, and that a group's cart discount shows on a member's cart only (the fake grants it by the customer's group and reads no cart predicate). It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock. The customer groups part is also skipped without the commercetools sign-in (`auth`).
+
+## Customer groups
+
+`GET /bff/customer/me` returns the ids of every group the signed-in customer is assigned to as `customerGroupIds`, `[]` for none; a guest gets an empty body, still with status 200. They come from the customer's `customerGroupAssignments`; the single legacy `customerGroup` is not read. [Synthetic checks](#synthetic-orders) are the one place that still needs the legacy field. commercetools recommends using [only the assignments](https://docs.commercetools.com/api/customers-apis-overview) in new projects.
+
+A cart discount for members needs no code: commercetools checks the cart's customer itself. Limit it with this cart predicate, with your group's key:
+
+```
+customer.customerGroupAssignments.customerGroup.key contains "members"
+```
+
+A predicate on `customer.customerGroup` reads the legacy field and misses customers who have only assignments ([migration guide](https://docs.commercetools.com/guides/migration-guides/multiple-customer-groups)).
 
 ## Synthetic orders
 
 An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
 
 1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
-2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
+2. Set each test account's `customerGroup` field to it before the account shops, and don't rely on a group assignment instead. Place a test order and check that its `customerGroup` is this group before you rely on the skip in step 3. commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
 3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders in that group. An order's `customerGroup` is a reference (`{ "typeId": "customer-group", "id": "…" }`), not the key: look up the group's id once (`GET /{projectKey}/customer-groups/key=synthetic-checks`) and compare `customerGroup.id` with it, or expand `customerGroup` and compare `customerGroup.obj.key`.
 
-commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
+commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account without this `customerGroup`, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
 
 ## Search keywords
 
