@@ -20,6 +20,13 @@ npm run sync -w @integrations/algolia-search -- --dry-run
 npm run sync -w @integrations/algolia-search -- --store-keys en-US:us-store,de-DE:eu-store  # overrides the shop config
 ```
 
+### Facet list
+
+The sync also adds one record that is no product, `facet-list`: the attributes offered as facets, with their labels per language. The BFF reads it at most every 5 minutes, so its key needs only the `search` ACL. Every search filters the record out.
+
+- **Upgrading:** run the new sync first, then deploy. Until the first sync, search has no attribute facets, ignores attribute filters and logs a warning; the rest of search works.
+- **"Record is too big", naming `facet-list`:** the list is over your Algolia plan's record size limit. The sync stopped before replacing the live records; make fewer attributes searchable in commercetools, or raise the limit.
+
 ### Store assortment
 
 The sync reads each language's commercetools Store from `--store-keys`, else the `storeKeys` of the shop config's commercetools commerce options (as `npm run use demo` writes them; read from the config setup built), else `COMMERCETOOLS_STORE_KEYS`, and stops when a language has none. It reads the store's Product Selections and writes `outOfAssortmentLanguages` on each record: the languages (`de_DE`) whose store does not sell the product. Search and suggestions filter it out with a negative filter (`outOfAssortmentLanguages:-de_DE`), so an index synced before the attribute existed still returns every product. The API client needs `view_stores` and `view_product_selections`. Selection changes reach search at the next sync; variant-level selections do not hide a product here.

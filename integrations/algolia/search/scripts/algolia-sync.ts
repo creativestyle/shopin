@@ -56,6 +56,7 @@ import {
   resolveStoreKeys,
   shopConfigStoreKeys,
 } from '../src/mappers/algolia-assortment'
+import { buildFacetListRecord } from '../src/mappers/algolia-facet-list'
 import { mapPriceFields } from '../src/mappers/algolia-price'
 
 const BATCH_SIZE = 100
@@ -557,12 +558,6 @@ program
 
     const facetAttributes = buildFacetAttributes(filterableAttributes)
 
-    const attributeMetadata = filterableAttributes.map((a) => ({
-      name: a.name,
-      label: a.label,
-      fieldType: a.fieldType,
-    }))
-
     const sortReplicas = buildAlgoliaSortReplicas(algoliaIndexName, LANGUAGES)
     const replicas = sortReplicas.map(
       ({ indexName }) => `virtual(${indexName})`
@@ -576,7 +571,6 @@ program
         searchableAttributes: buildSearchableAttributes(LANGUAGES),
         typoTolerance: false,
         attributesForFaceting: facetAttributes,
-        userData: { filterableAttributes: attributeMetadata },
         replicas,
       },
     })
@@ -590,7 +584,10 @@ program
 
     const result = await algoliaClient.replaceAllObjects({
       indexName: algoliaIndexName,
-      objects: allRecords,
+      objects: [
+        ...allRecords,
+        buildFacetListRecord(filterableAttributes, LANGUAGES),
+      ],
     })
 
     console.log(
