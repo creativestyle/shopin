@@ -3,7 +3,6 @@ import {
   rfcToUrlPrefix,
   I18N_CONFIG,
   getLocale,
-  listLocales,
   PREVIEW_TOKEN_COOKIE,
   PREVIEW_TOKEN_INTERNAL_PARAM,
 } from '@config/constants'
@@ -11,15 +10,14 @@ import { getHomepageSlugForLocale } from '@/features/content/homepage-slug'
 import {
   createPreviewToken,
   isDraftSecretValid,
-  isSafeDraftRedirectPath,
   isSiteHttps,
   DRAFT_COOKIE_MAX_AGE_SEC,
 } from '@/lib/draft-mode'
+import { DraftTargetSchema } from '@/lib/draft-target'
 import { encodePathSegments, relativeRedirect } from '@/lib/relative-redirect'
 import { cmsPreview } from '@/lib/integrations.generated'
 
 const defaultLocalePrefix = getLocale(I18N_CONFIG.defaultLocale).urlPrefix
-const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
 
 /**
  * Draft Mode endpoint for headless CMS preview.
@@ -68,18 +66,17 @@ export function GET(request: NextRequest) {
   }
 
   // CMS preview typically sends en-US, de-DE; our app uses URL prefix en, de
-  const locale = rfcToUrlPrefix(localeParam)
-  if (!localePrefixes.has(locale)) {
+  const target = DraftTargetSchema.safeParse({
+    slug,
+    locale: rfcToUrlPrefix(localeParam),
+  })
+  if (!target.success) {
     return new NextResponse('Invalid slug or locale', { status: 400 })
   }
-
-  // Normalize slug: trim slashes; empty slug → locale homepage (e.g. en→homepage, de→startseite)
+  const { locale } = target.data
+  // Empty slug → locale homepage (e.g. en→homepage, de→startseite)
   const normalizedSlug =
-    slug.replace(/^\/+|\/+$/g, '').trim() || getHomepageSlugForLocale(locale)
-
-  if (!isSafeDraftRedirectPath(locale, normalizedSlug)) {
-    return new NextResponse('Invalid slug or locale', { status: 400 })
-  }
+    target.data.slug.trim() || getHomepageSlugForLocale(locale)
 
   const token = createPreviewToken()
   // Omit the default locale prefix — intlMiddleware would strip it anyway (localePrefix: 'as-needed').

@@ -119,6 +119,12 @@ describe('GET /api/draft/exit', () => {
     expect(clearedCookie(res, 'preview_token')).toContain('max-age=0')
   })
 
+  it('falls back to / for a slug that is not valid percent-encoding', () => {
+    const res = GET(makeRequest({ locale: 'de', slug: '100%' }))
+    expect(locationPath(res)).toBe('/')
+    expect(clearedCookie(res, 'preview_token')).toContain('max-age=0')
+  })
+
   it.each([
     ['\\evil.com', ''],
     ['/\\evil.com', ''],

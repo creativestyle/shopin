@@ -1,10 +1,12 @@
 import { BadRequestException } from '@nestjs/common'
-import type { ZodError } from 'zod'
+
+/** What the visitor is told of a refused value. */
+export type InputIssue = { code?: string; path: PropertyKey[] }
 
 export class FrontendInputValidationException extends BadRequestException {
-  public readonly issues: ZodError['issues']
+  public readonly issues: InputIssue[]
   public readonly errorType = 'frontend-input-validation'
-  constructor(issues: ZodError['issues']) {
+  constructor(issues: InputIssue[]) {
     super({
       message: 'Validation failed',
       issues,

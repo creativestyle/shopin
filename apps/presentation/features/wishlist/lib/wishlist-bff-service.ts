@@ -38,7 +38,7 @@ export class WishlistBffService extends BaseService {
    * Add item to wishlist
    */
   async addItem(request: {
-    productId?: string
+    productId: string
     variantId?: string
   }): Promise<WishlistResponse> {
     const validatedRequest = AddToWishlistRequestSchema.parse(request)

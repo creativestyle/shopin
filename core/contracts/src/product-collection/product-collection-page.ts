@@ -3,9 +3,12 @@ import { ProductCardResponseSchema } from './product-card'
 import { PageResponseSchema } from '../page/page'
 import { FacetsResponseSchema } from './facet'
 import { PriceRangeSchema, CategoryTreeNodeSchema } from './product-collection'
+import { SLUG_FORMAT } from '../core/path-params'
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
+  MAX_PAGE,
+  MAX_PRICE_IN_CENTS,
   MIN_ITEMS_PER_PAGE,
   MAX_ITEMS_PER_PAGE,
   SORT_OPTIONS_BY_LISTING,
@@ -32,12 +35,14 @@ export const ProductCollectionSlugSchema = z
   .string()
   .min(1, 'Product collection slug is required')
   .max(255, 'Product collection slug is too long')
+  .regex(SLUG_FORMAT)
 
 // Reusable schemas for pagination parameters
 export const PageSchema = z.coerce
   .number()
   .int()
   .min(MIN_PAGE)
+  .max(MAX_PAGE)
   .optional()
   .default(MIN_PAGE)
 export const LimitSchema = z.coerce
@@ -81,16 +86,24 @@ export const FiltersSchema = z
 
 export type Filters = z.infer<typeof FiltersRecordSchema> | undefined
 
-// Schema for saleOnly parameter - parses 'true'/'false' string or accepts boolean
+// Schema for saleOnly parameter - a boolean or 'true'/'false'; any other value is refused
 export const SaleOnlySchema = z
-  .union([z.boolean(), z.string().transform((val) => val === 'true')])
+  .union([
+    z.boolean(),
+    z.enum(['true', 'false']).transform((val) => val === 'true'),
+  ])
   .optional()
   .default(false)
 
-// Schema for price range parameters (in cents)
-export const PriceMinSchema = z.coerce.number().int().min(0).optional()
+// Schema for price range parameters (in cents); an empty value is refused, not read as 0
+export const PriceMinSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .pipe(z.coerce.number<string>().int().min(0).max(MAX_PRICE_IN_CENTS))
+  .optional()
 
-export const PriceMaxSchema = z.coerce.number().int().min(0).optional()
+export const PriceMaxSchema = PriceMinSchema
 
 export const ProductCollectionPageRequestSchema = z.object({
   productCollectionSlug: ProductCollectionSlugSchema,

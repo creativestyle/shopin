@@ -1,5 +1,6 @@
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { WishlistPage } from '@/features/wishlist/wishlist-page'
+import { PageSchema } from '@core/contracts/product-collection/product-collection-page'
 import { MIN_PAGE } from '@config/constants'
 
 export const dynamic = 'force-dynamic'
@@ -9,15 +10,13 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ variant: string; locale: string }>
-  searchParams: Promise<{ page?: string }>
+  searchParams: Promise<{ page?: string | string[] }>
 }) {
   const { variant, locale } = await params
   const { page: pageParam } = await searchParams
   initRouteContext({ variant, locale })
-  const page =
-    typeof pageParam === 'string'
-      ? Math.max(parseInt(pageParam, 10) || MIN_PAGE, MIN_PAGE)
-      : MIN_PAGE
+  // A page the BFF would refuse is page 1
+  const page = PageSchema.catch(MIN_PAGE).parse(pageParam)
 
   return (
     <WishlistPage

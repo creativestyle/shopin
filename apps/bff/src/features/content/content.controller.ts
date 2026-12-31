@@ -1,4 +1,4 @@
-import { Controller, Get, Req, Res } from '@nestjs/common'
+import { Controller, Get, NotFoundException, Req, Res } from '@nestjs/common'
 import type { Request, Response } from 'express'
 import { ContentService } from './content.service'
 import { DraftModeService } from './draft-mode.service'
@@ -30,13 +30,17 @@ export class ContentController {
     description: 'Page not found',
   })
   async getContentPage(
-    @ZodParam(ContentSlugSchema, 'slug') slugParam: string,
+    // null: not a slug, answered like a page that does not exist
+    @ZodParam(ContentSlugSchema.nullable().catch(null), 'slug')
+    slug: string | null,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response
   ): Promise<ContentPageResponse> {
     const usePreview = req ? this.draftMode.isDraftModeRequest(req) : false
     this.draftMode.applyNoCacheIfPreview(res, usePreview)
-    const slug = decodeURIComponent(slugParam)
+    if (slug === null) {
+      throw new NotFoundException()
+    }
     return ContentPageResponseSchema.strip().parse(
       await this.contentService.getContentPage(slug, usePreview)
     )

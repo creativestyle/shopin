@@ -1,6 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { MAX_WISHLIST_ITEMS_PER_PAGE, MIN_PAGE } from '@config/constants'
 import { useWishlistService } from './use-wishlist-service'
 import { wishlistKeys } from '../wishlist-keys'
 import { getWishlistItemKey } from '../lib/get-wishlist-item-key'
@@ -21,7 +22,10 @@ export function useWishlistProductIds() {
     queryKey: wishlistKeys.productIds(),
     queryFn: async () => {
       // Fetch with high limit to get all items for membership checking
-      return await wishlistService.getWishlist(1, 1000)
+      return await wishlistService.getWishlist(
+        MIN_PAGE,
+        MAX_WISHLIST_ITEMS_PER_PAGE
+      )
     },
     staleTime: 0,
     gcTime: 5 * 60 * 1000,

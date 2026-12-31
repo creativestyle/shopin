@@ -17,7 +17,7 @@ export function useWishlistOperations() {
 
   const addMutation = useMutation({
     mutationKey: wishlistKeys.mutations.add(),
-    mutationFn: async (request: { productId?: string; variantId?: string }) => {
+    mutationFn: async (request: { productId: string; variantId?: string }) => {
       return await wishlistService.addItem(request)
     },
     onSuccess: () => {

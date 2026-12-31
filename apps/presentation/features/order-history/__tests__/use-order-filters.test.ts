@@ -41,6 +41,17 @@ describe('useOrderFilters', () => {
     })
   })
 
+  it.each([
+    ['50001', 50001],
+    ['50002', 1],
+  ])(
+    'reads page %p as page %p: the BFF takes no later offset',
+    (page, read) => {
+      searchParams = new URLSearchParams({ page })
+      expect(renderHook(() => useOrderFilters()).result.current.page).toBe(read)
+    }
+  )
+
   it.each(['2.01', '1.5', '1e20', '1000000000000000', '0', '-2', 'x', ''])(
     'reads page %p, which the BFF would refuse as an offset, as page 1',
     (page) => {

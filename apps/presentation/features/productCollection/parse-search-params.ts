@@ -1,5 +1,6 @@
 import {
   FiltersSchema,
+  PageSchema,
   SaleOnlySchema,
   PriceMinSchema,
   PriceMaxSchema,
@@ -20,17 +21,16 @@ export type PlpSearchParams = {
 export function parsePlpSearchParams(
   search: Record<string, string | string[] | undefined>
 ): PlpSearchParams {
-  const parsedPage =
-    typeof search.page === 'string' ? parseInt(search.page, 10) : NaN
-  const page =
-    !isNaN(parsedPage) && parsedPage >= MIN_PAGE ? parsedPage : MIN_PAGE
+  // A page the BFF would refuse is page 1
+  const page = PageSchema.catch(MIN_PAGE).parse(search.page)
 
   const sort = sortSchema('category').parse(search.sort)
 
   const filtersResult = FiltersSchema.safeParse(search.filters)
   const filters = filtersResult.success ? filtersResult.data : undefined
 
-  const saleOnly = SaleOnlySchema.parse(search.saleOnly)
+  const saleOnlyResult = SaleOnlySchema.safeParse(search.saleOnly)
+  const saleOnly = saleOnlyResult.success ? saleOnlyResult.data : false
 
   const priceMinResult = PriceMinSchema.safeParse(search.priceMin)
   const priceMin = priceMinResult.success ? priceMinResult.data : undefined

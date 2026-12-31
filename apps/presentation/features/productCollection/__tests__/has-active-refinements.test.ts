@@ -54,3 +54,22 @@ describe('parsePlpSearchParams sort', () => {
     )
   })
 })
+
+describe('parsePlpSearchParams saleOnly', () => {
+  it.each([
+    ['true', true],
+    ['false', false],
+    ['yes', false],
+    [undefined, false],
+  ])('reads %p as %p', (saleOnly, read) => {
+    expect(parsePlpSearchParams({ saleOnly }).saleOnly).toBe(read)
+  })
+})
+
+describe('parsePlpSearchParams values the BFF refuses', () => {
+  it('reads a page above the maximum as page 1 and an empty price as none', () => {
+    const refused = { page: '10001', priceMin: '', priceMax: '' }
+    expect(parsePlpSearchParams(refused)).toEqual(CLEAN)
+    expect(parsePlpSearchParams({ page: '10000' }).page).toBe(10_000)
+  })
+})

@@ -158,6 +158,18 @@ describe('GET /api/draft', () => {
       }
     )
 
+    it.each(['../../evil', '%2e%2e/evil', '100%'])(
+      'returns 400 for a slug that is not a safe path (%j, real guard)',
+      async (slug) => {
+        draftModeMocks().isSafeDraftRedirectPath.mockImplementation(
+          jest.requireActual('@/lib/draft-mode').isSafeDraftRedirectPath
+        )
+        const res = GET(makeRequest({ ...validParams(), slug }))
+        expect(res.status).toBe(400)
+        expect(await res.text()).toBe('Invalid slug or locale')
+      }
+    )
+
     it('returns 400 when isSafeDraftRedirectPath returns false', async () => {
       draftModeMocks().isSafeDraftRedirectPath.mockReturnValue(false)
       const res = GET(makeRequest(validParams()))

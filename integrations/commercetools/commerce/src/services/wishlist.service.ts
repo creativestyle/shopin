@@ -12,6 +12,7 @@ import { COMMERCETOOLS_CLIENT } from '../client/client.module'
 import { mapShoppingListToWishlist } from '../mappers/wishlist'
 import { CommercetoolsStores } from '../config/stores'
 import { isNotFoundError } from '../helpers/is-not-found-error'
+import { variantNumber } from '../helpers/variant-number'
 import type { ShoppingList } from '@commercetools/platform-sdk'
 
 @Injectable({ scope: Scope.REQUEST })
@@ -146,10 +147,8 @@ export class WishlistService {
           actions: [
             {
               action: 'addLineItem',
-              productId: request.productId!,
-              variantId: request.variantId
-                ? parseInt(request.variantId, 10)
-                : undefined,
+              productId: request.productId,
+              variantId: variantNumber(request.variantId),
               quantity: 1,
             },
           ],

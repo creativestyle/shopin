@@ -1,7 +1,4 @@
-import {
-  ContentPageResponseSchema,
-  ContentSlugSchema,
-} from '@core/contracts/content/page'
+import { ContentPageResponseSchema } from '@core/contracts/content/page'
 import type { ContentPageResponse } from '@core/contracts/content/page'
 import {
   HeaderResponseSchema,
@@ -19,7 +16,6 @@ export class ContentService extends BaseService {
     slug: string,
     cacheOptions: BffCacheOptions
   ): Promise<ContentPageResponse> {
-    ContentSlugSchema.parse(slug)
     const path = `/content/page/${encodeURIComponent(slug)}`
     const data = await this.get<ContentPageResponse>(path, cacheOptions)
     if (!data) {

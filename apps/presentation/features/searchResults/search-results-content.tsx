@@ -16,6 +16,7 @@ import {
   MIN_PAGE,
   MIN_SEARCH_QUERY_LENGTH,
 } from '@config/constants'
+import { PageSchema } from '@core/contracts/product-collection/product-collection-page'
 import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
 import { Button } from '@/components/ui/button'
 import { ErrorDisplay } from '@/components/ui/error-display'
@@ -35,7 +36,10 @@ export function SearchResultsContent({
   const { currentSort, saleOnly, priceMin, priceMax, currentFilters } =
     useFilterState('search')
 
-  const currentPage = Number(searchParams?.get(SEARCH_PARAM_PAGE)) || MIN_PAGE
+  // A page the BFF would refuse is page 1
+  const currentPage = PageSchema.catch(MIN_PAGE).parse(
+    searchParams?.get(SEARCH_PARAM_PAGE)
+  )
 
   const searchOptions = useMemo(
     () => ({

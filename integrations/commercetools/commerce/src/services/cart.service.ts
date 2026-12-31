@@ -64,6 +64,7 @@ import {
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
+import { variantNumber } from '../helpers/variant-number'
 import { toMaxQuantity, variantStock } from '../helpers/variant-stock'
 import { fetchStockByKey, toStockKey } from '../helpers/inventory-stock'
 import {
@@ -129,11 +130,6 @@ function sameAddress(
   b: Partial<Record<(typeof ADDRESS_FIELDS)[number], string>>
 ): boolean {
   return ADDRESS_FIELDS.every((field) => (a[field] ?? '') === (b[field] ?? ''))
-}
-
-function toVariantNumber(variantId?: string): number | undefined {
-  const parsed = Number.parseInt(variantId?.trim() ?? '', 10)
-  return Number.isNaN(parsed) ? undefined : parsed
 }
 
 @Injectable({ scope: Scope.REQUEST })
@@ -531,7 +527,7 @@ export class CartService {
     const offeredId = await this.offeredVariantId(
       language,
       productId,
-      toVariantNumber(variantId),
+      variantNumber(variantId),
       readProduct
     )
     const checkStock = () =>
@@ -623,7 +619,7 @@ export class CartService {
       items,
       Promise.all(
         items.map(({ productId, variantId }) =>
-          this.offeredVariantId(language, productId, toVariantNumber(variantId))
+          this.offeredVariantId(language, productId, variantNumber(variantId))
         )
       ),
       expectedVersion

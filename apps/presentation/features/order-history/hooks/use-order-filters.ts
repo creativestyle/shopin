@@ -15,14 +15,14 @@ import {
 } from '@core/contracts/order/order'
 import { useStoreConfig } from '@/features/store-config/store-config-provider'
 
-/** A whole page of 1 or more whose offset stays a whole number the BFF takes; anything else is page 1. */
+/** A whole page of 1 or more whose offset the BFF takes; anything else is page 1. */
 function parsePage(value: string | null) {
   const page = Number(value)
-  const isWhole =
+  const offset = (page - 1) * DEFAULT_ORDER_PAGE_SIZE
+  const isTaken =
     Number.isInteger(page) &&
-    page >= 1 &&
-    Number.isSafeInteger((page - 1) * DEFAULT_ORDER_PAGE_SIZE)
-  return isWhole ? page : 1
+    GetOrdersRequestSchema.shape.offset.safeParse(offset).success
+  return isTaken ? page : 1
 }
 
 /** The order list's page and filters, kept in the URL; a value the BFF would refuse is left out. */
