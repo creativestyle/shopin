@@ -198,12 +198,29 @@ export interface FakeStore {
   failsWith?: 404 | 500
 }
 
+/** Signs in with any password; the groups are the ids of its assignments */
+export interface FakeCustomer {
+  id: string
+  email: string
+  groups: string[]
+}
+
+/** A cart discount on the total, limited to the customers assigned to `group` */
+export interface FakeGroupDiscount {
+  id: string
+  name: Localized
+  centAmount: number
+  group: string
+}
+
 /** What the fake project holds; a store it does not hold is read as one without selections */
 export interface FakeWorld {
   categories: FakeCategory[]
   products: FakeProduct[]
   tailorings: FakeTailoring[]
   stores: FakeStore[]
+  customers?: FakeCustomer[]
+  groupDiscount?: FakeGroupDiscount
 }
 
 /** Three shirts with their tailorings in the FAKE_STORES, no store with selections: what the contract reads */
@@ -281,6 +298,8 @@ export interface FakeRequest {
   method: string
   path: string
   body?: unknown
+  /** The customer whose token it carried; none for a guest's or the project's */
+  customerId?: string
 }
 
 /** An answer of the API other than 200: its status, error code and message */
@@ -646,6 +665,43 @@ function api(world: FakeWorld) {
   }
 }
 
+const IN_STORE = /^\/in-store\/key=[^/]+/
+
+/** What the BFF reads with a customer's token, by path without its Store: the customer, no cart yet, an empty wishlist */
+const customerReads = (customer: FakeCustomer): Record<string, unknown> => ({
+  '/me': {
+    id: customer.id,
+    email: customer.email,
+    version: 1,
+    isEmailVerified: true,
+    customerGroupAssignments: customer.groups.map((id) => ({
+      customerGroup: { typeId: 'customer-group', id },
+    })),
+  },
+  '/me/carts': { results: [] },
+  '/me/shopping-lists': {
+    results: [{ id: 'list-1', version: 1, lineItems: [] }],
+  },
+})
+
+/** The group's discount on a cart of `customer`, as commercetools answers it: its name only when expanded */
+const groupDiscountOf = (
+  { groupDiscount: discount }: FakeWorld,
+  customer: FakeCustomer | undefined,
+  url: URL
+) => {
+  if (!discount || !customer?.groups.includes(discount.group)) {
+    return {}
+  }
+  const { id, name, centAmount } = discount
+  const discountedAmount = money(centAmount)
+  const path = 'discountOnTotalPrice.includedDiscounts[*].discount'
+  const obj = url.searchParams.getAll('expand').includes(path) && { name }
+  const reference = { typeId: 'cart-discount', id, ...(obj && { obj }) }
+  const includedDiscounts = [{ discount: reference, discountedAmount }]
+  return { discountOnTotalPrice: { discountedAmount, includedDiscounts } }
+}
+
 const statusOf = (method: string, path: string) =>
   method === 'POST' && path.endsWith('/carts') ? 201 : 200
 
@@ -672,12 +728,31 @@ export function fakeCommercetools(world: FakeWorld = DEFAULT_WORLD) {
       return token(`fake-anonymous-${requests.length}`)
     }
     const text = await request.text()
+    if (url.pathname.endsWith('/customers/token')) {
+      const email = new URLSearchParams(text).get('username')
+      const { id } = world.customers!.find((c) => c.email === email)!
+      return token(`fake-customer-${id}`)
+    }
+    const bearer = request.headers.get('authorization')
+    const customer = world.customers?.find(
+      ({ id }) => bearer === `Bearer fake-customer-${id}`
+    )
     const body = text ? (JSON.parse(text) as unknown) : undefined
     // drop the project key
     const path = url.pathname.replace(/^\/[^/]+/, '')
-    requests.push({ method: request.method, path: path + url.search, body })
+    requests.push({
+      method: request.method,
+      path: path + url.search,
+      body,
+      customerId: customer?.id,
+    })
     try {
-      const found = answer(request.method, path, url, body)
+      const found = (request.method === 'GET' &&
+        customer &&
+        customerReads(customer)[path.replace(IN_STORE, '')]) || {
+        ...(answer(request.method, path, url, body) as object),
+        ...(CARTS.test(path) && groupDiscountOf(world, customer, url)),
+      }
       return request.method === 'HEAD'
         ? new Response(null, { status: 200 })
         : Response.json(found, { status: statusOf(request.method, path) })
@@ -717,7 +792,10 @@ export async function serveFakeCommercetools(world: FakeWorld) {
       fake
         .fetch(`http://${req.headers.host}${req.url}`, {
           method: req.method,
-          headers: { 'content-type': req.headers['content-type'] ?? '' },
+          headers: {
+            'content-type': req.headers['content-type'] ?? '',
+            'authorization': req.headers.authorization ?? '',
+          },
           ...(body.length ? { body } : {}),
         })
         .catch((error: unknown) => {
