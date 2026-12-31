@@ -88,58 +88,60 @@ or restart the storefront too: otherwise it can show the old store config for an
 `.env.example` says what each one does and its format. "Build" means the build reads it too: `NEXT_PUBLIC_*` values
 are built into the storefront, so a change needs a new build.
 
-| Variable                             | App        | When           | Sensitive | Where set                                                                        |
-| ------------------------------------ | ---------- | -------------- | --------- | -------------------------------------------------------------------------------- |
-| `NODE_ENV`                           | both       | build, runtime | no        | `config.yaml` (`production`)                                                     |
-| `NEXT_BFF_INTERNAL_URL`              | storefront | runtime        | no        | `config.yaml` (the relationship)                                                 |
-| `NEXT_PUBLIC_BFF_EXTERNAL_URL`       | storefront | build, runtime | no        | per environment (`https://<your-domain>/bff`)                                    |
-| `FRONTEND_URL`                       | both       | runtime        | no        | per environment (`https://<your-domain>`)                                        |
-| `SITE_URLS`                          | storefront | runtime        | no        | per environment, optional: unset, or the one domain this config serves           |
-| `NEXT_PUBLIC_IMAGE_CDN_URL`          | storefront | build, runtime | no        | project variable, optional                                                       |
-| `NEXT_PUBLIC_IMAGE_CDN_HOSTS`        | storefront | build, runtime | no        | project variable, optional                                                       |
-| `NEXT_DRAFT_MODE_HTTPS`              | storefront | runtime        | no        | leave unset (HTTPS)                                                              |
-| `NEXT_DRAFT_MODE_SECRET`             | both       | runtime        | yes       | project variable                                                                 |
-| `BFF_INTERNAL_SECRET`                | both       | runtime        | yes       | project variable                                                                 |
-| `STOREFRONT_REVALIDATE_SECRET`       | both       | runtime        | yes       | project variable, optional, see below                                            |
-| `LOG_LEVEL`                          | both       | runtime        | no        | project variable, optional                                                       |
-| `LOG_PRETTY_PRINT`                   | both       | runtime        | no        | project variable (`false`)                                                       |
-| `BFF_ERROR_DETAILS`                  | bff        | runtime        | no        | leave unset                                                                      |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`        | both       | runtime        | no        | project variable, optional                                                       |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | both       | runtime        | no        | project variable, optional                                                       |
-| `OTEL_EXPORTER_OTLP_HEADERS`         | both       | runtime        | yes       | project variable, optional (a hosted collector's API key)                        |
-| `OTEL_SERVICE_NAME`                  | both       | runtime        | no        | leave unset: each app then reports its own name                                  |
-| `BFF_RATE_LIMIT_ENABLED`             | bff        | runtime        | no        | leave unset (off): no limit on sign-in or payment, see below                     |
-| `BFF_RATE_LIMIT_TTL`                 | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
-| `BFF_RATE_LIMIT_LIMIT`               | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
-| `BFF_RATE_LIMIT_SECURE_TTL`          | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
-| `BFF_RATE_LIMIT_SECURE_LIMIT`        | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
-| `MAINTENANCE_MODE`                   | both       | runtime        | no        | project variable, optional                                                       |
-| `MAINTENANCE_RETRY_AFTER`            | storefront | runtime        | no        | project variable, optional                                                       |
-| `MAINTENANCE_BYPASS_SECRET`          | storefront | runtime        | yes       | project variable, optional                                                       |
-| `JWT_ENCRYPTION_KEY`                 | bff        | runtime        | yes       | project variable                                                                 |
-| `JWT_SIGNING_KEY`                    | bff        | runtime        | yes       | project variable                                                                 |
-| `CSRF_TOKEN_ENCRYPTION_KEY`          | bff        | runtime        | yes       | project variable                                                                 |
-| `CSRF_TOKEN_SIGNING_KEY`             | bff        | runtime        | yes       | project variable                                                                 |
-| `COMMERCETOOLS_PROJECT_KEY`          | bff        | runtime        | no        | project variable, with commercetools                                             |
-| `COMMERCETOOLS_CLIENT_ID`            | bff        | runtime        | no        | project variable, with commercetools                                             |
-| `COMMERCETOOLS_CLIENT_SECRET`        | bff        | runtime        | yes       | project variable, with commercetools                                             |
-| `COMMERCETOOLS_API_URL`              | bff        | runtime        | no        | project variable, with commercetools                                             |
-| `COMMERCETOOLS_AUTH_URL`             | bff        | runtime        | no        | project variable, with commercetools                                             |
-| `COMMERCETOOLS_STORE_KEYS`           | both       | build, runtime | no        | project variable, with commercetools; `storeKeys` in the shop config replaces it |
-| `COMMERCETOOLS_ADMIN_CLIENT_ID`      | none       | runtime        | no        | not on the host (bootstrap only)                                                 |
-| `COMMERCETOOLS_ADMIN_CLIENT_SECRET`  | none       | runtime        | yes       | not on the host (bootstrap only)                                                 |
-| `CONTENTFUL_SPACE`                   | bff        | runtime        | no        | project variable, with Contentful                                                |
-| `CONTENTFUL_ENVIRONMENT`             | bff        | runtime        | no        | project variable, with Contentful                                                |
-| `CONTENTFUL_ACCESS_TOKEN`            | bff        | runtime        | yes       | project variable, with Contentful                                                |
-| `CONTENTFUL_PREVIEW_ACCESS_TOKEN`    | bff        | runtime        | yes       | project variable, with Contentful preview                                        |
-| `CONTENTFUL_MANAGEMENT_ACCESS_TOKEN` | none       | runtime        | yes       | not on the host (demo content only)                                              |
-| `ALGOLIA_APP_ID`                     | bff        | runtime        | no        | project variable, with Algolia                                                   |
-| `ALGOLIA_SEARCH_API_KEY`             | bff        | runtime        | yes       | project variable, with Algolia                                                   |
-| `ALGOLIA_INDEX_NAME`                 | bff        | runtime        | no        | project variable, with Algolia                                                   |
-| `ALGOLIA_WRITE_API_KEY`              | none       | runtime        | yes       | not on the host (indexing only)                                                  |
-| `MOCK_CMS_PREVIEW_ORIGINS`           | storefront | runtime        | no        | leave unset (mock CMS only)                                                      |
-| `MOCK_AUTH_TEST_INBOX`               | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
-| `MOCK_COMMERCE_TEST_HOOKS`           | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
+| Variable                              | App        | When           | Sensitive | Where set                                                                        |
+| ------------------------------------- | ---------- | -------------- | --------- | -------------------------------------------------------------------------------- |
+| `NODE_ENV`                            | both       | build, runtime | no        | `config.yaml` (`production`)                                                     |
+| `NEXT_BFF_INTERNAL_URL`               | storefront | runtime        | no        | `config.yaml` (the relationship)                                                 |
+| `NEXT_PUBLIC_BFF_EXTERNAL_URL`        | storefront | build, runtime | no        | per environment (`https://<your-domain>/bff`)                                    |
+| `FRONTEND_URL`                        | both       | runtime        | no        | per environment (`https://<your-domain>`)                                        |
+| `SITE_URLS`                           | storefront | runtime        | no        | per environment, optional: unset, or the one domain this config serves           |
+| `NEXT_PUBLIC_IMAGE_CDN_URL`           | storefront | build, runtime | no        | project variable, optional                                                       |
+| `NEXT_PUBLIC_IMAGE_CDN_HOSTS`         | storefront | build, runtime | no        | project variable, optional                                                       |
+| `NEXT_DRAFT_MODE_HTTPS`               | storefront | runtime        | no        | leave unset (HTTPS)                                                              |
+| `NEXT_DRAFT_MODE_SECRET`              | both       | runtime        | yes       | project variable                                                                 |
+| `BFF_INTERNAL_SECRET`                 | both       | runtime        | yes       | project variable                                                                 |
+| `STOREFRONT_REVALIDATE_SECRET`        | both       | runtime        | yes       | project variable, optional, see below                                            |
+| `LOG_LEVEL`                           | both       | runtime        | no        | project variable, optional                                                       |
+| `LOG_PRETTY_PRINT`                    | both       | runtime        | no        | project variable (`false`)                                                       |
+| `BFF_ERROR_DETAILS`                   | bff        | runtime        | no        | leave unset                                                                      |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`         | both       | runtime        | no        | project variable, optional                                                       |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`  | both       | runtime        | no        | project variable, optional                                                       |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | both       | runtime        | no        | project variable, optional                                                       |
+| `OTEL_METRICS_EXPORTER`               | both       | runtime        | no        | project variable, optional (`none`: traces without metrics)                      |
+| `OTEL_EXPORTER_OTLP_HEADERS`          | both       | runtime        | yes       | project variable, optional (a hosted collector's API key)                        |
+| `OTEL_SERVICE_NAME`                   | both       | runtime        | no        | leave unset: each app then reports its own name                                  |
+| `BFF_RATE_LIMIT_ENABLED`              | bff        | runtime        | no        | leave unset (off): no limit on sign-in or payment, see below                     |
+| `BFF_RATE_LIMIT_TTL`                  | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_RATE_LIMIT_LIMIT`                | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_RATE_LIMIT_SECURE_TTL`           | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_RATE_LIMIT_SECURE_LIMIT`         | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `MAINTENANCE_MODE`                    | both       | runtime        | no        | project variable, optional                                                       |
+| `MAINTENANCE_RETRY_AFTER`             | storefront | runtime        | no        | project variable, optional                                                       |
+| `MAINTENANCE_BYPASS_SECRET`           | storefront | runtime        | yes       | project variable, optional                                                       |
+| `JWT_ENCRYPTION_KEY`                  | bff        | runtime        | yes       | project variable                                                                 |
+| `JWT_SIGNING_KEY`                     | bff        | runtime        | yes       | project variable                                                                 |
+| `CSRF_TOKEN_ENCRYPTION_KEY`           | bff        | runtime        | yes       | project variable                                                                 |
+| `CSRF_TOKEN_SIGNING_KEY`              | bff        | runtime        | yes       | project variable                                                                 |
+| `COMMERCETOOLS_PROJECT_KEY`           | bff        | runtime        | no        | project variable, with commercetools                                             |
+| `COMMERCETOOLS_CLIENT_ID`             | bff        | runtime        | no        | project variable, with commercetools                                             |
+| `COMMERCETOOLS_CLIENT_SECRET`         | bff        | runtime        | yes       | project variable, with commercetools                                             |
+| `COMMERCETOOLS_API_URL`               | bff        | runtime        | no        | project variable, with commercetools                                             |
+| `COMMERCETOOLS_AUTH_URL`              | bff        | runtime        | no        | project variable, with commercetools                                             |
+| `COMMERCETOOLS_STORE_KEYS`            | both       | build, runtime | no        | project variable, with commercetools; `storeKeys` in the shop config replaces it |
+| `COMMERCETOOLS_ADMIN_CLIENT_ID`       | none       | runtime        | no        | not on the host (bootstrap only)                                                 |
+| `COMMERCETOOLS_ADMIN_CLIENT_SECRET`   | none       | runtime        | yes       | not on the host (bootstrap only)                                                 |
+| `CONTENTFUL_SPACE`                    | bff        | runtime        | no        | project variable, with Contentful                                                |
+| `CONTENTFUL_ENVIRONMENT`              | bff        | runtime        | no        | project variable, with Contentful                                                |
+| `CONTENTFUL_ACCESS_TOKEN`             | bff        | runtime        | yes       | project variable, with Contentful                                                |
+| `CONTENTFUL_PREVIEW_ACCESS_TOKEN`     | bff        | runtime        | yes       | project variable, with Contentful preview                                        |
+| `CONTENTFUL_MANAGEMENT_ACCESS_TOKEN`  | none       | runtime        | yes       | not on the host (demo content only)                                              |
+| `ALGOLIA_APP_ID`                      | bff        | runtime        | no        | project variable, with Algolia                                                   |
+| `ALGOLIA_SEARCH_API_KEY`              | bff        | runtime        | yes       | project variable, with Algolia                                                   |
+| `ALGOLIA_INDEX_NAME`                  | bff        | runtime        | no        | project variable, with Algolia                                                   |
+| `ALGOLIA_WRITE_API_KEY`               | none       | runtime        | yes       | not on the host (indexing only)                                                  |
+| `MOCK_CMS_PREVIEW_ORIGINS`            | storefront | runtime        | no        | leave unset (mock CMS only)                                                      |
+| `MOCK_AUTH_TEST_INBOX`                | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
+| `MOCK_COMMERCE_TEST_HOOKS`            | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
 
 Leave `BFF_RATE_LIMIT_ENABLED` unset: the BFF counts requests by connection address, which behind Upsun's router is the
 router's, so all shoppers would share one limit. Unset, the BFF has no limit on sign-in, registration, discount codes

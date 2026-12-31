@@ -1,3 +1,4 @@
+import { markDegraded } from '@core/logger-config/request-record'
 import { redirect } from '@/lib/navigation'
 import { getLocale } from 'next-intl/server'
 import { cookies } from 'next/headers'
@@ -11,6 +12,7 @@ import {
   createBffFetchWithCookies,
   type RequestCookie,
 } from '@/lib/bff/core/bff-fetch-server-with-cookies'
+import { isRetryableError } from '@/lib/error-translation-keys'
 import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import { getRequestLogger } from '@/lib/logger'
 import { requestAuthId } from '@/lib/variant/request-auth'
@@ -99,6 +101,9 @@ async function getCartOrRedirect(): Promise<CartResponse | null> {
     // A down BFF is an outage, not an empty cart: let the error boundary show it
     if (error instanceof BffUnreachableError) {
       throw error
+    }
+    if (isRetryableError(error)) {
+      markDegraded()
     }
     const log = await getRequestLogger()
     log.warn({ err: error }, 'Checkout server guard: cart fetch failed')

@@ -8,6 +8,7 @@ import {
   Scope,
 } from '@nestjs/common'
 import type { ProductProjection } from '@commercetools/platform-sdk'
+import { markDegraded } from '@core/integration-kit'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { CommercetoolsStores } from '../config/stores'
@@ -286,6 +287,7 @@ export class CartService {
         apiCart
       )
     } catch (error) {
+      markDegraded()
       Logger.warn(
         'Failed to fetch the products of cart line items',
         error,
@@ -330,6 +332,7 @@ export class CartService {
       }
       return maxQuantities
     } catch (error) {
+      markDegraded()
       Logger.warn(
         'Failed to fetch inventory for cart line items',
         error,
@@ -1228,6 +1231,7 @@ export class CartService {
 
       return null
     } catch {
+      markDegraded()
       return null
     }
   }

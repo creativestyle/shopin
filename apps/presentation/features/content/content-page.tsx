@@ -1,5 +1,6 @@
 import type { ContentPageResponse } from '@core/contracts/content/page'
 import type { TeaserResponse } from '@core/contracts/content/teaser'
+import { markDegraded } from '@core/logger-config/request-record'
 import { getContentPage } from './get-content-page'
 import { isHomepageSlug } from './homepage-slug'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
@@ -41,6 +42,7 @@ export async function ContentPage({ slug, isDraft = false }: ContentPageProps) {
         </StandardContainer>
       )
     }
+    markDegraded()
     // The CMS is down: fallback content in the page's frame, never the error page
     return (
       <StandardContainer className='flex flex-col items-center gap-2 p-8 text-center'>

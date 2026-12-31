@@ -10,8 +10,10 @@ import {
   stripLocalePrefix,
   urlPrefixToRfc,
 } from '@config/constants'
+import { markDegraded } from '@core/logger-config/request-record'
 import { isPreviewTokenValid } from '@/lib/draft-mode'
 import { isAppRouteSegment } from '@/lib/app-route-segments'
+import { isRetryableError } from '@/lib/error-translation-keys'
 import { getProductPage } from '@/features/product/get-product-page'
 import { getProductCollectionPage } from '@/features/productCollection/get-product-collection-page'
 import { getContentPage } from '@/features/content/get-content-page'
@@ -93,7 +95,10 @@ export async function resolveLocalizedPath({
         (await hasValidPreviewCookie())
       const targetPath = await resolveTargetPath(rest, targetRfc, isDraft)
       return targetPath !== null ? `${prefix}${targetPath}` : fallback
-    } catch {
+    } catch (error) {
+      if (isRetryableError(error)) {
+        markDegraded()
+      }
       return fallback
     }
   }

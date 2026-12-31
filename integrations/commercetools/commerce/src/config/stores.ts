@@ -1,6 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { optionsToken, type IntegrationOptions } from '@core/integration-kit'
+import {
+  markDegraded,
+  optionsToken,
+  type IntegrationOptions,
+} from '@core/integration-kit'
 import { I18N_CONFIG, type SupportedLocale } from '@config/constants'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
@@ -185,6 +189,7 @@ export class CommercetoolsStores {
       if (required) {
         throw err
       }
+      markDegraded()
       return undefined
     }
   }

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { ClientError } from 'graphql-request'
+import { markDegraded } from '@core/integration-kit'
 import type { ContentPageResponse } from '@core/contracts/content/page'
 import type { TeaserResponse } from '@core/contracts/content/teaser'
 import { ContentfulGraphQLClientService } from '../client/contentful-graphql-client.service'
@@ -152,6 +153,7 @@ export class PageService extends ContentfulBaseService {
       >(query, { ids, limit: ids.length, locale }, preview)
       return response?.[collection]?.items ?? []
     } catch (err) {
+      markDegraded()
       this.logger.warn(
         { err, collection },
         'Failed to resolve rich text links (non-fatal)'

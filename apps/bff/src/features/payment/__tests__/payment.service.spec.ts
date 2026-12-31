@@ -18,6 +18,7 @@ import {
   CartVersionConflictError,
   type CartResponse,
 } from '@core/contracts/cart/cart'
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { FrontendSafeException } from '../../../common/errors/frontend-safe.exception'
 import { PaymentService } from '../payment.service'
 
@@ -957,10 +958,13 @@ describe('PaymentService, the reason of a refused order', () => {
   it('still answers unordered, with no reason, when that cart cannot be read', async () => {
     const { service, cartService } = await backAfterRefusal()
     cartService.getCart.mockRejectedValue(new ServiceUnavailableException())
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
 
     expect(await service.returnPayment('pay-9')).toEqual({
       status: 'unordered',
     })
+    expect(degraded).toHaveBeenCalledTimes(1)
   })
 })
 

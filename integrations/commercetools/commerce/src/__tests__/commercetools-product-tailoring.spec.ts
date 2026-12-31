@@ -207,6 +207,9 @@ describe('published tailoring of products', () => {
   })
 
   it('is undefined when the read fails, which is logged', async () => {
+    // What the kit's markDegraded calls while metrics are on
+    const degraded = mock.fn()
+    Object.assign(globalThis, { [Symbol.for('shopin.markDegraded')]: degraded })
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     const api = tailoringApi({ products: [new Error('down')] })
 
@@ -224,6 +227,7 @@ describe('published tailoring of products', () => {
         'Failed to read product tailoring in commercetools Store "eu-store".'
       )
     )
+    assert.equal(degraded.mock.callCount(), 1)
   })
 })
 

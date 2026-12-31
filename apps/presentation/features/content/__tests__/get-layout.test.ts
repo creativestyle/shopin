@@ -13,6 +13,7 @@ jest.mock('../lib/content-service', () => ({
   ContentService: jest.fn(),
 }))
 
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { getHeaderLayout, getFooterLayout } from '../get-layout'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 import { getBffCacheOptions } from '@/lib/bff/bff-cache-options'
@@ -108,4 +109,25 @@ describe('getFooterLayout', () => {
     await getFooterLayout()
     expect(getFooter).toHaveBeenCalledWith(LIVE_CACHE_OPTS)
   })
+})
+
+describe('a layout the BFF cannot answer', () => {
+  const { ContentService: RealContentService } = jest.requireActual<
+    typeof import('../lib/content-service')
+  >('../lib/content-service')
+
+  it.each(['getHeader', 'getFooter'] as const)(
+    '%s is left out, counted as degraded',
+    async (read) => {
+      const degraded = jest.fn()
+      setDegradedMarker(degraded)
+      const service = new RealContentService({
+        fetch: jest.fn().mockRejectedValue(new Error('down')),
+      } as any)
+
+      expect(await service[read](DRAFT_CACHE_OPTS)).toBeNull()
+      setDegradedMarker(undefined)
+      expect(degraded).toHaveBeenCalledTimes(1)
+    }
+  )
 })

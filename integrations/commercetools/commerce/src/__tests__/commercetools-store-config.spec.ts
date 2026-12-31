@@ -53,6 +53,9 @@ describe('store config', () => {
   })
 
   it('reads as no countries when the store or the project cannot be read', async () => {
+    // What the kit's markDegraded calls while metrics are on
+    const degraded = mock.fn()
+    Object.assign(globalThis, { [Symbol.for('shopin.markDegraded')]: degraded })
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     const { service } = createService(
       undefined,
@@ -70,6 +73,7 @@ describe('store config', () => {
         'Failed to fetch commercetools project countries; returning empty list.'
       )
     )
+    assert.equal(degraded.mock.callCount(), 1)
     // A store that cannot be read is logged where it is read, not as one without countries
     assert.equal(warn.mock.callCount(), 1)
   })

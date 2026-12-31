@@ -5,6 +5,7 @@ import {
 } from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { ReorderResponse } from '@core/contracts/order/order'
+import { markDegraded } from '@core/logger-config/request-record'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
 import { OrderService } from './order.service'
@@ -90,6 +91,7 @@ export class ReorderService {
         if (addedCount === 0) {
           throw error
         }
+        markDegraded()
         this.logger.warn({ error }, 'Reorder stopped after some lines')
         for (const { name, index } of lines.slice(position)) {
           report(leftOut, { name, reason: 'not-added', index })

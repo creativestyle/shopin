@@ -130,10 +130,10 @@ export function wrapPort<P extends object>(
   })
 }
 
-/** Services whose every method is called through `through`. */
+/** Services whose every method is called through `through`, which also gets its name (`service.method`). */
 export function throughMethods(
   services: object,
-  through: (call: () => unknown) => unknown
+  through: (call: () => unknown, method: string) => unknown
 ): object {
   return Object.fromEntries(
     Object.entries(services).map(([name, service]) => [
@@ -142,7 +142,11 @@ export function throughMethods(
         get(target, property) {
           const value: unknown = Reflect.get(target, property)
           return typeof value === 'function'
-            ? (...args: unknown[]) => through(() => value.apply(target, args))
+            ? (...args: unknown[]) =>
+                through(
+                  () => value.apply(target, args),
+                  `${name}.${String(property)}`
+                )
             : value
         },
       }),

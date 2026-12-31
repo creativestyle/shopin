@@ -194,5 +194,6 @@ export type IntegrationOptions = Readonly<Record<string, unknown>>
 /** The token under which the BFF provides an integration its options: its port token, suffixed. */
 export const optionsToken = (port: string) => `${port}:options`
 
+export { markDegraded } from '@core/logger-config/request-record'
 export * from './retry'
 export * from './guest-cart'

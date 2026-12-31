@@ -10,6 +10,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { markDegraded } from '@core/logger-config/request-record'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
 import { OrderService } from '../order/order.service'
@@ -368,7 +369,10 @@ export class PaymentService {
   private async stockRefusal(): Promise<OrderRefusal | undefined> {
     const cart = await this.cartService
       .getCart({ withInventory: true })
-      .catch(() => null)
+      .catch(() => {
+        markDegraded()
+        return null
+      })
     const lines = [...linesAboveStock(cart?.lineItems ?? [])].map(
       ([lineItemId, availableQuantity]) => ({ lineItemId, availableQuantity })
     )

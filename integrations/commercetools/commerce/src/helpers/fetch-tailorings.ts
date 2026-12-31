@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common'
+import { markDegraded } from '@core/integration-kit'
 import type { Client } from '@integrations/commercetools-core'
 import {
   ProductTailoringPagedQueryApiResponseSchema,
@@ -37,6 +38,7 @@ export async function fetchPublishedTailorings(
         .map((tailoring) => [tailoring.product.id, tailoring.current])
     )
   } catch (err) {
+    markDegraded()
     logger.warn(
       { err, ctStoreKey: storeKey },
       `Failed to read product tailoring in commercetools Store "${storeKey}".`

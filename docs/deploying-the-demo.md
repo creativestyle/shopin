@@ -47,9 +47,10 @@ over the storefront before building. These notes are what each deploy needs from
    `leftOut` does not explain means the deployed config is not the one meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
    others.
 5. **Let a stopped app finish.** The host sends SIGTERM and has to wait before it kills the app. The storefront needs
-   more than 10 seconds: it ends open requests after 10, and `docker stop` waits only 10 by default, so give it a
-   longer `--timeout`. The BFF has no limit of its own: wait longer than its slowest request. With commercetools the
-   cart recalculation alone can take 62 seconds (the "Slow" row in [failure-modes.md](failure-modes.md)), and starting
-   a payment makes more calls before and after it, so set a higher limit than that. SIGTERM has to reach the app
-   itself: run the built BFF with `node dist/main.js` in `apps/bff`, not with `npm run start:local`, because turbo
-   kills its tasks after 10 seconds however long the host waits.
+   more than 13 seconds: it ends open requests after 10, then takes up to 3 to send its last metrics and spans when an
+   OTLP endpoint is set. `docker stop` waits only 10 by default, so give it a longer `--timeout`. The BFF has no limit
+   of its own: wait longer than its slowest request. With commercetools the cart recalculation alone can take 62
+   seconds (the "Slow" row in [failure-modes.md](failure-modes.md)), and starting a payment makes more calls before and
+   after it, so set a higher limit than that. SIGTERM has to reach the app itself: run the built BFF with
+   `node dist/main.js` in `apps/bff`, not with `npm run start:local`, because turbo kills its tasks after 10 seconds
+   however long the host waits.

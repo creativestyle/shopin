@@ -79,3 +79,30 @@ describe('commercetools CartService creating a cart', () => {
     assert.equal(sentMode(), 'TrackOnly')
   })
 })
+
+describe('commercetools CartService reading the active cart', () => {
+  const none = async () => ({ body: { results: [] } })
+  const down = () => Promise.reject(new Error('down'))
+  for (const { when, execute, marks } of [
+    { when: 'the call fails', execute: down, marks: 1 },
+    { when: 'the customer has none', execute: none, marks: 0 },
+  ]) {
+    it(`is null when ${when}, marked ${marks} time(s)`, async () => {
+      const degraded = mock.fn()
+      Object.assign(globalThis, {
+        [Symbol.for('shopin.markDegraded')]: degraded,
+      })
+      const me = () => ({ carts: () => ({ get: () => ({ execute }) }) })
+      const shopper = { inStoreKeyWithStoreKeyValue: () => ({ me }) }
+      const service = new CartService(
+        { getClient: async () => shopper } as never,
+        {} as never,
+        { getCurrentLanguage: () => 'de-DE' } as never,
+        fakeStores()
+      )
+
+      assert.equal(await service.getActiveCart(), null)
+      assert.equal(degraded.mock.callCount(), marks)
+    })
+  }
+})

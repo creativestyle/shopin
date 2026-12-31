@@ -10,6 +10,7 @@ import {
   ProductCollectionPageResponseSchema,
   type ProductCollectionPageResponse,
 } from '@core/contracts/product-collection/product-collection-page'
+import { markDegraded } from '@core/logger-config/request-record'
 import { BaseService } from '@/lib/bff/services/base-service'
 import type { BffCacheOptions } from '@/lib/bff/bff-cache-options'
 import { logger } from '@/lib/logger'
@@ -35,6 +36,9 @@ export class SitemapService extends BaseService {
       const data = await this.get<unknown>(path, {
         ...options,
         onError: (res) => {
+          if (res.status !== 404) {
+            markDegraded()
+          }
           logger.warn(
             { path, status: res.status },
             'Sitemap: BFF request failed'
@@ -42,12 +46,14 @@ export class SitemapService extends BaseService {
           return null
         },
         onNetworkError: (error) => {
+          markDegraded()
           logger.warn({ path, err: error }, 'Sitemap: BFF request errored')
           return null
         },
       })
       return data ? schema.parse(data) : null
     } catch (error) {
+      markDegraded()
       logger.warn({ path, err: error }, 'Sitemap: unexpected BFF response')
       return null
     }

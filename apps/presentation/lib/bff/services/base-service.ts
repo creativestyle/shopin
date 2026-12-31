@@ -1,8 +1,10 @@
+import type { ZodType } from 'zod'
 import type { BffFetchClient } from '../types'
 import {
   CORRELATION_ID_HEADER,
   CSRF_TOKEN_HEADER_NAME,
 } from '@config/constants'
+import { markDegraded } from '@core/logger-config/request-record'
 import { getCsrfToken } from '../utils/csrf-token'
 import { RateLimitError } from '../utils/rate-limit-error'
 
@@ -203,6 +205,16 @@ export abstract class BaseService {
           error instanceof Error ? error : new Error(String(error))
         )) as T
       }
+      throw error
+    }
+  }
+
+  /** The parsed answer of a read a page shows. One that fails its schema counts as degraded: the page shows less. */
+  protected parseResponse<T>(schema: ZodType<T>, data: unknown): T {
+    try {
+      return schema.parse(data)
+    } catch (error) {
+      markDegraded()
       throw error
     }
   }

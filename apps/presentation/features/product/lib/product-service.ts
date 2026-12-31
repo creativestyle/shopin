@@ -28,6 +28,6 @@ export class ProductService extends BaseService {
         ...cacheOptions,
       }
     )
-    return ProductPageResponseSchema.parse(data)
+    return this.parseResponse(ProductPageResponseSchema, data)
   }
 }

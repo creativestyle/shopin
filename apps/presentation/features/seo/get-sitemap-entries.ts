@@ -1,3 +1,4 @@
+import { markDegraded } from '@core/logger-config/request-record'
 import type { MetadataRoute } from 'next'
 import {
   buildProductPath,
@@ -95,6 +96,7 @@ async function collectLocaleEntries(
       await createBffFetchServer({ locale: urlPrefix })
     )
   } catch (error) {
+    markDegraded()
     logger.error(
       { err: error },
       'Sitemap: BFF client unavailable; emitting homepage only'

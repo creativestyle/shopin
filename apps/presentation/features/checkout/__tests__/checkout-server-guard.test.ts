@@ -26,6 +26,7 @@ jest.mock('@/lib/logger/logger-context', () => ({
   getRequestLogger: jest.fn(async () => mockLogger),
 }))
 
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { cookies } from 'next/headers'
 import { redirect } from '@/lib/navigation'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
@@ -127,6 +128,18 @@ describe('ensureCheckoutStep', () => {
       'NEXT_REDIRECT:/cart'
     )
     expect(mockLogger.warn).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['503', 1, new Response(null, { status: 503 })],
+    ['401', 0, new Response(null, { status: 401 })],
+    ['invalid cart', 1, Response.json({ not: 'a cart' })],
+  ])('redirects on: %s, marked %i time(s)', async (_, marks, response) => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    baseFetch.mockResolvedValue(response)
+    await expect(ensureCheckoutStep('shipping')).rejects.toThrow('/cart')
+    expect(degraded).toHaveBeenCalledTimes(marks)
   })
 
   it('throws instead of redirecting to /cart when the BFF is unreachable', async () => {

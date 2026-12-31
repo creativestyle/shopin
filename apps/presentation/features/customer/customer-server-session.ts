@@ -1,3 +1,4 @@
+import { markDegraded } from '@core/logger-config/request-record'
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { getRequestLogger } from '@/lib/logger'
@@ -28,6 +29,7 @@ export async function getServerSession(): Promise<ServerSession> {
     const customer = await new CustomerService(bffFetch).getCurrentCustomer()
     return customer ? 'signed-in' : 'signed-out'
   } catch (error) {
+    markDegraded()
     const log = await getRequestLogger()
     log.warn({ err: error }, 'Server session: customer fetch failed')
     return 'unknown'

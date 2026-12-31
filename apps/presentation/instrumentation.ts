@@ -1,8 +1,13 @@
 import type { ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
 
-/** How long requests may still run after SIGTERM; the host must wait longer before it kills the process. */
+/**
+ * How long requests may still run after SIGTERM. The last flush comes on top: the host must wait longer than both
+ * together before it kills the process.
+ */
 const DRAIN_MS = 10_000
+/** How long the exit waits for the last spans and metrics to be sent. */
+const FLUSH_MS = 3_000
 
 /**
  * Runs once before the server takes requests. Under `next start` Next only logs an error thrown here and keeps
@@ -33,8 +38,22 @@ export async function register() {
     // Next's own SIGTERM handler closes the server, waits for open requests without a limit, then exits with 143
     // Known limit: that close comes first and cuts an answer that has ended but is still on its way to a slow client
     process.once('SIGTERM', () => {
-      // Best effort: the flush races that exit, and spans of requests still running then are lost
-      void shutdownTracing?.()
+      // With tracing on, that exit (or the drain timer's) first sends what is still queued; spans of requests still
+      // running then are lost
+      if (shutdownTracing) {
+        const exit = process.exit.bind(process)
+        let exiting = false
+        process.exit = ((code) => {
+          if (exiting) {
+            return
+          }
+          exiting = true
+          // Not unref'd: it alone may keep the process alive while the collector hangs
+          setTimeout(() => exit(code), FLUSH_MS)
+          // The last request is recorded in a `setImmediate` after its close
+          setImmediate(() => void shutdownTracing().finally(() => exit(code)))
+        }) as typeof process.exit
+      }
       // Next gives no access to its server; Node's channels do. A connection left open would hold up the exit
       subscribe('http.server.request.start', (message) => {
         const { response } = message as { response: ServerResponse }

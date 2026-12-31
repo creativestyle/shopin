@@ -183,6 +183,8 @@ describe('CommercetoolsCartService line item variant attributes', () => {
   })
 
   it('keeps the cart, color/size keyed by name and no variant attributes, when the products cannot be read', async () => {
+    const degraded = mock.fn()
+    Object.assign(globalThis, { [Symbol.for('shopin.markDegraded')]: degraded })
     const { service } = createService(
       'en-US',
       [lineItem(variant(1, 'Red', 'M'))],
@@ -199,6 +201,7 @@ describe('CommercetoolsCartService line item variant attributes', () => {
     })
     assert.equal(cart.lineItems[0]?.variantAttributes, undefined)
     assert.equal(cart.lineItems[0]?.productSlug, 'shirt')
+    assert.equal(degraded.mock.callCount(), 1)
   })
 
   it('caps only the line with stock, and keeps both lines’ variant labels', async () => {
@@ -236,5 +239,21 @@ describe('CommercetoolsCartService line item variant attributes', () => {
       ]
     )
     assert.equal(inventoryQuery.mock.callCount(), 1)
+  })
+
+  it('keeps the cart without a quantity cap when the stock cannot be read, marked', async () => {
+    const degraded = mock.fn()
+    Object.assign(globalThis, { [Symbol.for('shopin.markDegraded')]: degraded })
+    const { service, inventoryQuery } = createService('en-US', [
+      lineItem(variant(1, 'Red', 'M'), { inventoryMode: 'TrackOnly' }),
+    ])
+    inventoryQuery.mock.mockImplementation(() => {
+      throw new Error('down')
+    })
+
+    const cart = await service.getCart('cart-1')
+
+    assert.equal(cart.lineItems[0]?.maxQuantity, undefined)
+    assert.equal(degraded.mock.callCount(), 1)
   })
 })

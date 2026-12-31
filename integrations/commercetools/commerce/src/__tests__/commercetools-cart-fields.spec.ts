@@ -87,6 +87,10 @@ describe('commercetools cart fields', () => {
     })
 
     it('maps the cart without fields when the read hook throws, warning about the hook', () => {
+      const degraded = mock.fn()
+      Object.assign(globalThis, {
+        [Symbol.for('shopin.markDegraded')]: degraded,
+      })
       Object.assign(cartFields, {
         read: () => {
           throw new Error('hook bug')
@@ -104,6 +108,7 @@ describe('commercetools cart fields', () => {
             typeof message === 'string' && message.includes('cartFields.read')
         )
       )
+      assert.equal(degraded.mock.callCount(), 1)
     })
   })
 

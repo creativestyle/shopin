@@ -3,6 +3,7 @@ import {
   MIN_PAGE,
   DEFAULT_SUGGESTION_LIMIT,
 } from '@config/constants'
+import { markDegraded } from '@core/integration-kit'
 import type {
   SearchProvider,
   SearchProductsOptions,
@@ -48,6 +49,8 @@ const isKeywordsNotSearchable = (error: unknown) =>
 export class AlgoliaSearchService implements SearchProvider {
   private attributeMetadataCache: AttributeMetadata[] | null = null
   private attributeMetadataCachedAt = 0
+  /** The cached metadata is empty because the read failed: every search it serves answers with less. */
+  private attributeMetadataFailed = false
   private keywordsRefusedAt = 0
 
   constructor(
@@ -71,10 +74,13 @@ export class AlgoliaSearchService implements SearchProvider {
         | { filterableAttributes?: AttributeMetadata[] }
         | undefined
       this.attributeMetadataCache = userData?.filterableAttributes ?? []
-    } catch {
+      this.attributeMetadataFailed = false
+    } catch (error) {
       // getSettings requires the `settings` ACL which search-only API keys
       // do not have. Fall back to empty metadata — search still works, but
       // facet labels won't be enriched with display names.
+      this.attributeMetadataFailed =
+        (error as { status?: unknown }).status !== 403
       this.attributeMetadataCache = []
     }
     this.attributeMetadataCachedAt = Date.now()
@@ -155,6 +161,9 @@ export class AlgoliaSearchService implements SearchProvider {
     )
 
     const attributeMetadata = await this.getAttributeMetadata()
+    if (this.attributeMetadataFailed) {
+      markDegraded()
+    }
     const facetAttrNames = buildFacetAttributeNames(attributeMetadata, langKey)
 
     const facetFilters = buildAlgoliaFacetFilters(

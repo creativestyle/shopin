@@ -1,7 +1,9 @@
 import { cache } from 'react'
 import { listLocales, urlPrefixToRfc } from '@config/constants'
+import { markDegraded } from '@core/logger-config/request-record'
 import { getBffCacheOptions } from '@/lib/bff/bff-cache-options'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
+import { isRetryableError } from '@/lib/error-translation-keys'
 import { ContentService } from './lib/content-service'
 
 async function findInLocale(
@@ -17,7 +19,10 @@ async function findInLocale(
     )
     const localized = page.slugByLocale?.[targetRfc]
     return localized && localized !== slug ? localized : null
-  } catch {
+  } catch (error) {
+    if (isRetryableError(error)) {
+      markDegraded()
+    }
     return null
   }
 }

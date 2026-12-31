@@ -1,3 +1,4 @@
+import { trace } from "@opentelemetry/api";
 import { LEVEL_TO_SEVERITY, type LogLevel } from "./constants";
 import { scrubLog } from "./scrub";
 
@@ -43,6 +44,12 @@ export function generateCorrelationId(): string {
   return globalThis.crypto.randomUUID();
 }
 
+/** The current trace's ids, by OpenTelemetry's names for JSON logs; nothing while tracing is off. */
+function traceIds() {
+  const span = trace.getActiveSpan()?.spanContext();
+  return span && { trace_id: span.traceId, span_id: span.spanId };
+}
+
 /**
  * Creates GCP-compatible formatters for Pino.
  *
@@ -60,6 +67,7 @@ export function createGcpFormatters(serviceName: string) {
       ...scrubLog(object),
       correlationId: object.reqId ?? object.correlationId,
       reqId: undefined,
+      ...traceIds(),
     }),
   };
 }

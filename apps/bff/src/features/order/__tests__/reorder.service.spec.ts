@@ -5,6 +5,7 @@ import {
 } from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { VariantSaleStatus } from '@core/contracts/product/variant-sale-status'
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { ReorderService } from '../reorder.service'
 
 const CART = { id: 'cart-1' } as CartResponse
@@ -25,6 +26,12 @@ const cartLine = (name: string, variantId: string, quantity: number) => ({
 })
 
 beforeAll(() => Logger.overrideLogger(false))
+
+const degraded = jest.fn()
+beforeEach(() => {
+  degraded.mockClear()
+  setDegradedMarker(degraded)
+})
 
 function createService({
   lines = [line('Shirt', '2', 3)],
@@ -165,6 +172,7 @@ describe('ReorderService.reorder', () => {
       [cartLine('Gone', '2', 1)],
       [cartLine('Socks', '3', 2)],
     ])
+    expect(degraded).not.toHaveBeenCalled()
   })
 
   it('names the left-out lines in the order of the order, whether left out by plan or by the platform', async () => {
@@ -250,6 +258,7 @@ describe('ReorderService.reorder', () => {
       addedCount: 1,
     })
     expect(addToCart).toHaveBeenCalledTimes(2)
+    expect(degraded).toHaveBeenCalledTimes(1)
   })
 
   it('adds a line refused alone for its stock as far as the stock goes, reports it and goes on', async () => {

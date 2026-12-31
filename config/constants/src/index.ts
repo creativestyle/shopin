@@ -57,3 +57,6 @@ export * from './internal-request'
 
 // Re-export the maintenance switch
 export * from './maintenance'
+
+// Re-export the latency limit
+export * from './latency'
