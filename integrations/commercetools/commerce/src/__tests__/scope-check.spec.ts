@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { Logger } from '@nestjs/common'
 import { CommercetoolsCredentialsCheck, missingScopes } from '../scope-check'
-import { CART_WRITABLE_FIELDS } from '@integrations/commercetools-core'
+import {
+  CART_WRITABLE_FIELDS,
+  PRODUCT_ATTRIBUTE_GROUPS,
+} from '@integrations/commercetools-core'
 
 const config = {
   getOrThrow: (name: string) =>
@@ -74,6 +77,18 @@ describe('commercetools start-up credentials and scope check', () => {
       ])
     } finally {
       writable.pop()
+    }
+  })
+
+  it('names view_attribute_groups once the shop names an attribute group', () => {
+    const shown = PRODUCT_ATTRIBUTE_GROUPS as string[]
+    shown.push('material')
+    try {
+      assert.deepEqual(missingScopes(granted(...ALWAYS), 'shop', false), [
+        'view_attribute_groups',
+      ])
+    } finally {
+      shown.pop()
     }
   })
 

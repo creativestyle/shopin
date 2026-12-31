@@ -35,6 +35,13 @@ const OUTSIDE_SIGN_IN: readonly Need[] = [
  */
 export const CART_WRITABLE_FIELDS: readonly string[] = []
 
+/**
+ * The attribute groups the product page shows: their keys in Merchant Center, in display order. An attribute in none
+ * of them never leaves the BFF, unless shoppers choose a variant by it. Any key here also gives the shop's API client
+ * `view_attribute_groups`.
+ */
+export const PRODUCT_ATTRIBUTE_GROUPS: readonly string[] = []
+
 /** The scopes the running shop's API client needs. */
 export function shopScopes(outsideSignIn: boolean): readonly Need[] {
   return [
@@ -42,6 +49,7 @@ export function shopScopes(outsideSignIn: boolean): readonly Need[] {
     ...(outsideSignIn ? OUTSIDE_SIGN_IN : []),
     // The cart Type's id, to tell it from another Type on a cart
     ...(CART_WRITABLE_FIELDS.length ? ['view_types'] : []),
+    ...(PRODUCT_ATTRIBUTE_GROUPS.length ? ['view_attribute_groups'] : []),
   ]
 }
 

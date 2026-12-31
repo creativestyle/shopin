@@ -12,6 +12,7 @@ import { FilterableAttributesCacheService } from '../services/filterable-attribu
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductService } from '../services/product.service'
+import { descriptionToRichText as richText } from '../helpers/description-to-rich-text'
 import {
   FAKE_ENV,
   FAKE_STORES,
@@ -75,7 +76,7 @@ describe('product tailoring in a store with a published tailoring (en-US)', () =
     assert.equal(product.id, 'prod-2')
     assert.equal(product.name, 'Tailored Shirt 2')
     assert.equal(product.slug, 'tailored-shirt-2')
-    assert.equal(product.description, 'Shirt 2 description')
+    assert.deepEqual(product.description, richText('Shirt 2 description'))
     assert.deepEqual(product.gallery.images, [
       { src: imageUrl('tailored-shirt-2'), alt: 'Tailored Shirt 2 front' },
       { src: imageUrl('tailored-shirt-2-back'), alt: 'Tailored Shirt 2 2' },
@@ -112,7 +113,10 @@ describe('product tailoring in a store with a published tailoring (en-US)', () =
   it('shows a tailored description with the original name, slug, images and meta', async () => {
     const { product, seo } = await service.getProduct('shirt-1')
 
-    assert.equal(product.description, 'Tailored Shirt 1 description')
+    assert.deepEqual(
+      product.description,
+      richText('Tailored Shirt 1 description')
+    )
     assert.equal(product.name, 'Shirt 1')
     assert.equal(product.slug, 'shirt-1')
     assert.deepEqual(product.gallery.images, [
@@ -165,7 +169,7 @@ describe('product tailoring in another store (de-DE)', () => {
 
     assert.equal(product.name, 'Hemd 2')
     assert.equal(product.slug, 'hemd-2')
-    assert.equal(product.description, 'Hemd 2 Beschreibung')
+    assert.deepEqual(product.description, richText('Hemd 2 Beschreibung'))
     assert.deepEqual(product.gallery.images, [
       { src: imageUrl('shirt-2'), alt: 'Hemd 2 1' },
     ])
@@ -187,7 +191,7 @@ describe('product tailoring in another store (de-DE)', () => {
 
     assert.equal(product.name, 'Hemd 1')
     assert.equal(product.slug, 'hemd-1')
-    assert.equal(product.description, 'Hemd 1 Beschreibung')
+    assert.deepEqual(product.description, richText('Hemd 1 Beschreibung'))
     assert.deepEqual(product.gallery.images, [
       { src: imageUrl('shirt-1'), alt: 'Hemd 1 1' },
     ])
