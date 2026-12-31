@@ -138,7 +138,8 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
   per language whose currency differs, as the mock does in en-US and de-DE. Without it the price checks do not run.
 - **Give it a `bestSelling`** collection, `{ slug, order }`, if your port offers best-selling: `order` is its products'
   slugs, most units sold first, in another order than it lists them unsorted. A port that offers the sort without it
-  fails the suite.
+  fails the suite. For a port that does not offer it, the suite checks that `best-selling` lists in the order of
+  `newest`.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
 
 ```bash

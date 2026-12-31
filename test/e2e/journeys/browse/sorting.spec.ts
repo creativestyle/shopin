@@ -1,7 +1,7 @@
 /**
  * Sorting a category or search results: the sort menu offers only the orders the listing can sort by (best match
- * only on search, where there is a query to match), and the control's accessible name says both what it does and
- * the order the list is in, the listing's default at first.
+ * only on search, where there is a query to match; best-selling only where sales are counted), and the control's
+ * accessible name says both what it does and the order the list is in, the listing's default at first.
  */
 
 import {
@@ -39,7 +39,9 @@ test.describe('Sorting', { tag: '@browse' }, () => {
         await openSortMenu(page)
 
         await expect(categoryPage.sortOptions(page)).toHaveText(
-          SORT_OPTIONS_BY_LISTING[listing].map(sortLabel)
+          SORT_OPTIONS_BY_LISTING[listing]
+            .filter((sort) => sort !== 'best-selling' || TEST_DATA.countsSales)
+            .map(sortLabel)
         )
       }
     )

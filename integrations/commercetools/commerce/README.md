@@ -184,7 +184,7 @@ Run it nightly from your scheduler, for example `0 3 * * *` in cron, in a checko
 
 1. Create an API client for this job alone, with the scopes `view_products`, `manage_products`, `manage_product_types`, `view_orders` and `view_customer_groups`.
 2. Give the job `COMMERCETOOLS_SALES_CLIENT_ID` and `COMMERCETOOLS_SALES_CLIENT_SECRET`, next to `COMMERCETOOLS_PROJECT_KEY`, `COMMERCETOOLS_API_URL` and `COMMERCETOOLS_AUTH_URL`. The client can write products: never give its keys to the BFF or the storefront, which start without them.
-3. Run it once, wait until Product Search has indexed the products, then restart the BFF: it reads the product types once per process. "Best-selling" is then in the sort menu. A shop that never ran the command does not offer it.
+3. Run it once, wait until Product Search has indexed the products, then restart the BFF: it reads the product types once per process. "Best-selling" is then in the sort menu. A shop that never ran the command does not offer it. A failed first run can already make the sort appear, before the products have their counts: run it again before the next BFF start.
 
 **What a run does:**
 

@@ -3,7 +3,7 @@ import { it } from 'node:test'
 import { ConflictException, Global, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { PinoLogger } from 'nestjs-pino'
-import { COMMERCE_SESSION_TOKEN } from '@config/constants'
+import { COMMERCE_SESSION_TOKEN, type SortOption } from '@config/constants'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
@@ -132,6 +132,45 @@ it('names an offered best-selling whose order the test does not give', async () 
   assert.deepEqual(others, [])
 })
 
+/** A port that does not offer best-selling, and lists a link to it by the sort `fallback` answers */
+const withoutOffer = (fallback: () => SortOption) => (s: Services) => {
+  const collections = s.productCollectionService
+  const { getProductCollection } = collections
+  collections.getProductCollection = async (...args) => {
+    if (args[3] === 'best-selling') {
+      args[3] = fallback()
+    }
+    const found = await getProductCollection.apply(collections, args)
+    return { ...found, bestSelling: undefined }
+  }
+}
+const failing = () => {
+  throw new Error('no such sort')
+}
+for (const [verb, answer, sabotage, problems] of [
+  ['takes', 'by newest', withoutOffer(() => 'newest'), /^$/],
+  [
+    'names',
+    'with the sort left as it is',
+    withoutOffer(() => 'best-selling'),
+    /^[^,]*, but [^,]* does not list by newest$/,
+  ],
+  ['names', 'by an error', withoutOffer(failing), /^[^,]*: no such sort$/],
+] as const) {
+  it(`${verb} a port without best-selling that answers a link to it ${answer}`, async () => {
+    bestSellingOrder = undefined
+    const found = await contract(sabotage).finally(
+      () => (bestSellingOrder = BEST_SELLING)
+    )
+    assert.match(found.join(), problems)
+  })
+}
+
+it('names a port without best-selling whose test names an order', async () => {
+  const problems = await contract(withoutOffer(() => 'newest'))
+  assert.match(problems.join(), /but best-selling is not offered/)
+})
+
 // The suite itself: a write that answers a valid shape but does nothing is named
 const storeConfig = (shippingCountries: string[]) => (s: Services) =>
   (s.storeConfigService.getStoreConfig = async () => ({
@@ -156,18 +195,6 @@ const sabotages: Sabotage[] = [
         )
     },
     'ignores best-selling',
-  ],
-  [
-    'getProductCollection',
-    (s) => {
-      const collections = s.productCollectionService
-      const { getProductCollection } = collections
-      collections.getProductCollection = async (...args) => ({
-        ...(await getProductCollection.apply(collections, args)),
-        bestSelling: undefined,
-      })
-    },
-    'offers no best-selling, though the test names its order',
   ],
   [
     'getProductCollection',

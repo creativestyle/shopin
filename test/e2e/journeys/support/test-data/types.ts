@@ -24,6 +24,8 @@ export interface LocaleTestData {
   cartLineShowsProductName: boolean
   /** Whether the wishlist names an item after its product; the mock makes up a product from the item's id. */
   wishlistShowsProductName: boolean
+  /** Whether the integration counts units sold, so category pages offer Best-selling. */
+  countsSales: boolean
   /** A product page with a discount and a lowest price of the last 30 days, without the locale prefix. */
   discountedProductPath: string
   /** A product page, without the locale prefix, and the product's name; the same product in every locale, at its slug and name there. */

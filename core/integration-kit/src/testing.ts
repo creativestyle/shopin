@@ -176,7 +176,8 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     MainNavigationResponseSchema,
     () => s.navigationService.getNavigation()
   )
-  // the first navigation entry that lists a product
+  // the first navigation entry that lists a product, and its slug
+  let collectionSlug = ''
   const collection = await check(
     'getProductCollection',
     ProductCollectionResponseSchema,
@@ -194,6 +195,7 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
             COLLECTION_PAGE
           )
           if (found.productList.length) {
+            collectionSlug = slug ?? ''
             return found
           }
           last = found
@@ -217,6 +219,25 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     )
   }
   const listed = collection?.productList[0]
+  if (listed && !collection.bestSelling) {
+    await check('getProductCollection', undefined, async () => {
+      const ids = async (sort: 'best-selling' | 'newest') =>
+        (
+          await s.productCollectionService.getProductCollection(
+            collectionSlug,
+            1,
+            WHOLE_COLLECTION,
+            sort
+          )
+        ).productList
+          .map((card) => card.id)
+          .join(', ')
+      expect(
+        (await ids('best-selling')) === (await ids('newest')),
+        'best-selling is not offered, but a link that asks for it does not list by newest'
+      )
+    })
+  }
   if (listed) {
     await check('getProduct', ProductResponseSchema, async () => {
       const found = await s.productService.getProduct(listed.slug)
