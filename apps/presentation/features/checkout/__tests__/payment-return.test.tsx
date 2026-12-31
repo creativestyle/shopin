@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { addToast } from '@/components/ui/toast'
-import {
-  PaymentReturn,
-  PENDING_POLL_ATTEMPTS,
-  PENDING_POLL_MS,
-} from '../payment-return'
+import { SITE_NAME } from '@/features/seo/site-metadata'
+import { askAgainMs, PaymentReturn, UNANSWERED_ASKS } from '../payment-return'
 
 const mockReturnPayment = jest.fn()
 const mockReplace = jest.fn()
@@ -46,6 +44,18 @@ jest.mock('../hooks/use-checkout-service', () => ({
 
 jest.mock('@/components/ui/toast', () => ({ addToast: jest.fn() }))
 
+/** Lets the page ask `asks` more times: the waits after its asks `from`, `from` + 1, … */
+const waitForAsks = async (asks: number, from = 1) => {
+  for (let asked = from; asked < from + asks; asked++) {
+    await act(() => jest.advanceTimersByTimeAsync(askAgainMs(asked)))
+  }
+}
+
+const setHidden = (hidden: boolean) => {
+  jest.spyOn(document, 'hidden', 'get').mockReturnValue(hidden)
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
 describe('PaymentReturn', () => {
   beforeEach(() => {
     mockReturnPayment.mockReset()
@@ -53,7 +63,16 @@ describe('PaymentReturn', () => {
     mockUseCart.mockReset().mockReturnValue({ cart: null, isLoading: false })
     jest.mocked(addToast).mockReset()
   })
-  afterEach(() => jest.useRealTimers())
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  it('says the order is being processed in the HTML the server sends, before any script runs', () => {
+    expect(renderToString(<PaymentReturn />)).toContain(
+      'checkout.processingOrder'
+    )
+  })
 
   it('asks the BFF with the payment id and the rest of the return query, and opens the confirmation when paid', async () => {
     mockReturnPayment.mockResolvedValue({ status: 'paid', orderId: 'order-1' })
@@ -86,7 +105,7 @@ describe('PaymentReturn', () => {
     expect(mockReplace).not.toHaveBeenCalled()
     expect(addToast).not.toHaveBeenCalled()
 
-    await act(() => jest.advanceTimersByTimeAsync(PENDING_POLL_MS))
+    await waitForAsks(1)
 
     expect(mockReplace).toHaveBeenCalledWith(
       expect.stringMatching(/^\/checkout\/complete\?orderId=order-2&/)
@@ -105,7 +124,7 @@ describe('PaymentReturn', () => {
     expect(addToast).not.toHaveBeenCalled()
     expect(mockReplace).not.toHaveBeenCalled()
 
-    await act(() => jest.advanceTimersByTimeAsync(PENDING_POLL_MS))
+    await waitForAsks(1)
 
     expect(mockReplace).toHaveBeenCalledWith(
       expect.stringMatching(/^\/checkout\/complete\?orderId=order-3&/)
@@ -128,24 +147,119 @@ describe('PaymentReturn', () => {
     expect(status).toHaveAttribute('aria-busy', 'false')
     expect(status).toHaveTextContent('checkout.processingOrder')
 
-    await act(() => jest.advanceTimersByTimeAsync(PENDING_POLL_MS))
+    await waitForAsks(1)
     expect(status).toHaveAttribute('aria-busy', 'true')
   })
 
-  it('says the payment is unconfirmed once it stops asking', async () => {
+  it('keeps saying pending and keeps asking, ever less often, until the provider confirms', async () => {
     jest.useFakeTimers()
     mockReturnPayment.mockResolvedValue({ status: 'pending' })
 
     render(<PaymentReturn />)
-    await act(() =>
-      jest.advanceTimersByTimeAsync(PENDING_POLL_MS * PENDING_POLL_ATTEMPTS)
+    await waitForAsks(UNANSWERED_ASKS - 1)
+    expect(screen.queryByText('checkout.paymentUnconfirmed')).toBeNull()
+    await waitForAsks(30 - UNANSWERED_ASKS, UNANSWERED_ASKS)
+
+    expect(mockReturnPayment).toHaveBeenCalledTimes(30)
+    expect(askAgainMs(30)).toBe(60_000)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'checkout.paymentPending'
     )
 
-    expect(mockReturnPayment).toHaveBeenCalledTimes(PENDING_POLL_ATTEMPTS)
+    mockReturnPayment.mockResolvedValue({ status: 'paid', orderId: 'order-4' })
+    await waitForAsks(1, 30)
+    expect(mockReplace).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/checkout\/complete\?orderId=order-4&/)
+    )
+  })
+
+  it('goes back to the payment step with a message when a pending payment fails', async () => {
+    jest.useFakeTimers()
+    mockReturnPayment
+      .mockResolvedValueOnce({ status: 'pending' })
+      .mockResolvedValueOnce({ status: 'failed' })
+
+    render(<PaymentReturn />)
+    await act(() => Promise.resolve())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'checkout.paymentPending'
+    )
+    await waitForAsks(1)
+
+    expect(mockReplace).toHaveBeenCalledWith('/checkout/payment')
+    expect(addToast).toHaveBeenCalledWith({
+      type: 'error',
+      children: 'checkout.paymentFailure',
+    })
+  })
+
+  it('says the payment is unconfirmed after a while without any answer, and goes on asking', async () => {
+    jest.useFakeTimers()
+    mockReturnPayment.mockRejectedValue(new Error('network'))
+
+    render(<PaymentReturn />)
+    await waitForAsks(UNANSWERED_ASKS - 2)
+    expect(screen.queryByText('checkout.paymentUnconfirmed')).toBeNull()
+    await waitForAsks(1, UNANSWERED_ASKS - 1)
     expect(screen.getByRole('status')).toHaveTextContent(
       'checkout.paymentUnconfirmed'
     )
+
+    mockReturnPayment.mockResolvedValue({ status: 'pending' })
+    await waitForAsks(1, UNANSWERED_ASKS)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'checkout.paymentPending'
+    )
+  })
+
+  it('says the payment is unconfirmed, and does not ask again, in a browser that did not start it', async () => {
+    jest.useFakeTimers()
+    mockReturnPayment.mockResolvedValue({ status: 'unknown' })
+
+    render(<PaymentReturn />)
+    await act(() => Promise.resolve())
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('checkout.paymentUnconfirmed')
+    expect(status).toHaveAttribute('aria-busy', 'false')
+
+    await waitForAsks(UNANSWERED_ASKS)
+    await act(async () => setHidden(false))
+    expect(mockReturnPayment).toHaveBeenCalledTimes(1)
     expect(mockReplace).not.toHaveBeenCalled()
+    expect(addToast).not.toHaveBeenCalled()
+  })
+
+  it('does not ask while the tab is hidden, asks at once when it is shown, and never twice at a time', async () => {
+    jest.useFakeTimers()
+    let answer = (_: object) => {}
+    mockReturnPayment
+      .mockResolvedValueOnce({ status: 'pending' })
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue({ status: 'pending' })
+
+    render(<PaymentReturn />)
+    await act(() => Promise.resolve())
+    setHidden(true)
+    await act(() => jest.advanceTimersByTimeAsync(600_000))
+    expect(mockReturnPayment).toHaveBeenCalledTimes(1)
+
+    await act(async () => setHidden(false))
+    expect(mockReturnPayment).toHaveBeenCalledTimes(2)
+
+    // Hidden and shown again while that ask is in flight: it waits for the answer
+    await act(async () => {
+      setHidden(true)
+      setHidden(false)
+    })
+    await act(() => jest.advanceTimersByTimeAsync(600_000))
+    expect(mockReturnPayment).toHaveBeenCalledTimes(2)
+
+    // Shown again before the next ask is due: one ask, not a second one from the timer
+    await act(async () => answer({ status: 'pending' }))
+    await act(async () => setHidden(false))
+    expect(mockReturnPayment).toHaveBeenCalledTimes(3)
+    await act(() => jest.advanceTimersByTimeAsync(askAgainMs(3) - 1))
+    expect(mockReturnPayment).toHaveBeenCalledTimes(3)
   })
 
   it('goes back to the payment step with a message when the payment failed', async () => {
@@ -167,13 +281,12 @@ describe('PaymentReturn', () => {
     mockReturnPayment.mockResolvedValue({ status: 'unordered' })
 
     render(<PaymentReturn />)
-    await act(() =>
-      jest.advanceTimersByTimeAsync(PENDING_POLL_MS * PENDING_POLL_ATTEMPTS)
-    )
+    await waitForAsks(UNANSWERED_ASKS)
 
     expect(screen.getByRole('status')).toHaveTextContent(
       'checkout.paymentUnordered'
     )
+    expect(document.title).toBe(`checkout.paymentUnordered | ${SITE_NAME}`)
     expect(mockReturnPayment).toHaveBeenCalledTimes(1)
     expect(mockReplace).not.toHaveBeenCalled()
     expect(addToast).not.toHaveBeenCalled()

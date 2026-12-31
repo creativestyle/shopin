@@ -9,6 +9,7 @@ import { useRouter } from '@/lib/navigation'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
+import { SITE_NAME } from '@/features/seo/site-metadata'
 import { useCart } from '@/features/cart/cart-use-cart'
 import { lineItemLabel } from '@/lib/line-item-attributes'
 import { CheckoutBackLink } from './components/checkout-back-link'
@@ -19,9 +20,15 @@ import {
   saveToken,
 } from './hooks/use-order-token'
 
-/** While pending (or the BFF unreachable), it is asked again this often, this many times (the provider's confirmation creates the order). */
-export const PENDING_POLL_MS = 2000
-export const PENDING_POLL_ATTEMPTS = 15
+/**
+ * Asks without a single answer until the shopper reads that the payment is unconfirmed: about 30 s of waits, plus the
+ * time each ask takes to fail.
+ */
+export const UNANSWERED_ASKS = 8
+
+/** The wait after the `asked`-th ask while pending or without an answer: from 2 s, a quarter longer each time, to 60 s. */
+export const askAgainMs = (asked: number) =>
+  Math.min(2000 * 1.25 ** (asked - 1), 60_000)
 
 type Shown = 'processing' | 'pending' | 'unconfirmed' | 'unordered'
 
@@ -84,9 +91,10 @@ function RefusedOrder({
 
 /**
  * The shopper back from the payment provider: the BFF asks the payment integration. Paid opens the order's
- * confirmation; pending (or no answer) says so and asks again, then says it is unconfirmed; paid but not ordered
- * says it is refunded, why, and leads back to the cart to order again; failed or cancelled goes back to the payment
- * step with a message.
+ * confirmation; pending says so and asks again, for as long as the page is open and visible; so does no answer, which
+ * after a while says the payment is unconfirmed; a payment this browser did not start for its cart says that at once
+ * and asks no more; paid but not ordered says it is refunded, why, and leads back to the cart to order again; failed
+ * or cancelled goes back to the payment step with a message.
  */
 export function PaymentReturn() {
   const t = useTranslations('checkout')
@@ -124,11 +132,17 @@ export function PaymentReturn() {
     if (result?.status === 'unordered') {
       setRefusal(result.refusal)
       setShown('unordered')
+      // The page's own title says the payment is being processed
+      document.title = `${t('paymentUnordered')} | ${SITE_NAME}`
       return 'done'
     }
     if (result?.status === 'failed') {
       addToast({ type: 'error', children: t('paymentFailure') })
       router.replace('/checkout/payment')
+      return 'done'
+    }
+    if (result?.status === 'unknown') {
+      setShown('unconfirmed')
       return 'done'
     }
     if (result) {
@@ -140,21 +154,32 @@ export function PaymentReturn() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let stopped = false
-    const run = async (attempt: number) => {
-      const next = await ask(() => stopped)
-      if (next === 'done') {
+    // The next ask while one is due, none while one is in flight: the timer and the tab never start two
+    let next: (() => void) | undefined
+    const run = async (asked: number) => {
+      clearTimeout(timer)
+      next = undefined
+      if ((await ask(() => stopped)) === 'done') {
         return
       }
-      if (attempt < PENDING_POLL_ATTEMPTS) {
-        timer = setTimeout(() => run(attempt + 1), PENDING_POLL_MS)
-      } else {
-        setShown('unconfirmed')
+      if (asked === UNANSWERED_ASKS) {
+        setShown((now) => (now === 'processing' ? 'unconfirmed' : now))
+      }
+      next = () => void run(asked + 1)
+      timer = setTimeout(askIfVisible, askAgainMs(asked))
+    }
+    // A hidden tab does not ask; shown again, it asks at once
+    const askIfVisible = () => {
+      if (!document.hidden) {
+        next?.()
       }
     }
     void run(1)
+    document.addEventListener('visibilitychange', askIfVisible)
     return () => {
       stopped = true
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', askIfVisible)
     }
   }, [query])
 

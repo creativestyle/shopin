@@ -157,6 +157,50 @@ test('a paid payment creates its order once', CASES, async () => {
 })
 
 test(
+  'two returns and the notification of a paid payment at once make one order, and nothing is given back',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.signUpAndIn()
+    const paymentId = await startPayment(shopper)
+
+    // A reload while the first return is still being answered
+    const [first, reloaded, notified] = await Promise.all([
+      shopper.returnFrom(paymentId, 'paid'),
+      shopper.returnFrom(paymentId, 'paid'),
+      notify({ paymentId }),
+    ])
+
+    assert.equal(first.status, 'paid')
+    assert.deepEqual(reloaded, first)
+    assert.equal(notified.status, 204)
+    assert.equal(await shopper.orders(), 1)
+    assert.deepEqual(refundsOf(paymentId), [])
+  }
+)
+
+test(
+  'a return reloaded while the payment is pending stays pending, then shows its one order',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.signUpAndIn()
+    const paymentId = await startPayment(shopper)
+
+    for (let load = 0; load < 2; load++) {
+      const back = await shopper.returnFrom(paymentId, 'pending')
+      assert.equal(back.status, 'pending')
+    }
+    await sleep(CONFIRMED)
+
+    const back = await shopper.returnFrom(paymentId, 'pending')
+    assert.equal(back.status, 'paid')
+    assert.deepEqual(await shopper.returnFrom(paymentId, 'pending'), back)
+    assert.equal(await shopper.orders(), 1)
+  }
+)
+
+test(
   "the provider's confirmation creates the order once with no session; the shopper's return shows it",
   CASES,
   async () => {
@@ -220,7 +264,7 @@ test(
     const paymentId = await startPayment(shopper)
 
     assert.deepEqual(await browser().returnFrom(paymentId, 'failed'), {
-      status: 'pending',
+      status: 'unknown',
     })
     assert.equal(await shopper.lineItems(), 1)
     assert.equal((await shopper.returnFrom(paymentId, 'paid')).status, 'paid')
@@ -238,7 +282,7 @@ test(
     stranger.jar.set('payment-id', encodeURIComponent(paymentId))
 
     assert.deepEqual(await stranger.returnFrom(paymentId, 'failed'), {
-      status: 'pending',
+      status: 'unknown',
     })
     assert.equal((await shopper.returnFrom(paymentId, 'paid')).status, 'paid')
   }
@@ -259,7 +303,7 @@ test(
     await shared.addItem('p-2')
 
     assert.deepEqual(await shared.returnFrom(paymentId, 'paid'), {
-      status: 'pending',
+      status: 'unknown',
     })
     assert.equal(await shared.lineItems(), 1, "the next shopper's cart stays")
   }
@@ -281,7 +325,7 @@ test(
     ]) {
       stranger.jar.set('payment-id', encodeURIComponent(value))
       assert.deepEqual(await stranger.returnFrom(paymentId, 'failed'), {
-        status: 'pending',
+        status: 'unknown',
       })
     }
     assert.equal((await shopper.returnFrom(paymentId, 'paid')).status, 'paid')

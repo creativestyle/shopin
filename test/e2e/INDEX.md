@@ -142,6 +142,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - guest retries a declined payment with another method and sees its confirmation
   - guest retries a declined payment with another method and gets one order
 
+#### journeys/checkout/payment-return-reload.fault.spec.ts
+
+- **Payment return reload**
+  - guest reloads the payment return during processing and gets one order
+
 #### journeys/checkout/registered-checkout.spec.ts
 
 - **Registered checkout**

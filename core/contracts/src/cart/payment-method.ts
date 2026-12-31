@@ -144,9 +144,12 @@ export const OrderRefusalSchema = z.union([
 
 export type OrderRefusal = z.infer<typeof OrderRefusalSchema>
 
-/** `unordered`: paid, but the cart could not be ordered (`refusal`, if known); the payment is refunded. */
+/**
+ * `unordered`: paid, but the cart could not be ordered (`refusal`, if known); the payment is refunded.
+ * `unknown`: not a payment this browser started for its cart, so nothing is asked or told about it.
+ */
 export const PaymentReturnResponseSchema = z.object({
-  status: z.enum(['paid', 'pending', 'failed', 'unordered']),
+  status: z.enum(['paid', 'pending', 'failed', 'unordered', 'unknown']),
   orderId: z.string().optional(),
   refusal: OrderRefusalSchema.optional(),
 })

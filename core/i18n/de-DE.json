@@ -871,7 +871,7 @@
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
     "retry": "Erneut versuchen",
     "paymentProcessing": "Zahlungsergebnis wird verarbeitet...",
-    "paymentPending": "Ihre Zahlung wird bearbeitet. Ihre Bestellung wird aufgegeben, sobald der Zahlungsanbieter sie bestätigt.",
+    "paymentPending": "Wir haben Ihre Bestellung erhalten und Ihre Zahlung wird bearbeitet. Der endgültige Zahlungsstatus folgt auf dieser Seite; wir bestätigen Ihre Bestellung, sobald die Zahlung bestätigt ist.",
     "paymentFailure": "Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "paymentUnconfirmed": "Wir haben noch keine Rückmeldung vom Zahlungsanbieter. Wenn Ihre Zahlung erfolgreich ist, wird Ihre Bestellung ohne weiteres Zutun aufgegeben.",
     "paymentUnordered": "Wir haben Ihre Zahlung erhalten, Ihre Bestellung konnte aber nicht aufgegeben werden. Die Zahlung wird erstattet.",

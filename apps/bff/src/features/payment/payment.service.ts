@@ -44,7 +44,7 @@ import type {
 } from '@core/contracts/core/data-source-interfaces'
 
 type Settled = {
-  status: PaymentReturnResponse['status']
+  status: Exclude<PaymentReturnResponse['status'], 'unknown'>
   order?: OrderResponse
   /** Why an unordered payment has no order, if known. */
   refusal?: OrderRefusal
@@ -327,7 +327,7 @@ export class PaymentService {
   /**
    * The shopper back from the provider: only the browser that started this payment (for its own cart, at initiate)
    * learns its state, while the cart cookie names that cart or none (after the order); another browser, or the next
-   * shopper of this one, hears pending and changes nothing, since the payment may well be paid. The
+   * shopper of this one, hears unknown and changes nothing, since the payment may well be paid. The
    * payment id comes from the return query or, for a provider that leaves it out, from the cookie. Once paid, the
    * cart cookie is cleared; the payment cookie stays, so a reload shows the same order.
    */
@@ -344,7 +344,7 @@ export class PaymentService {
       (ownCartId && ownCartId !== own.cartId)
     ) {
       this.logger.warn('Payment return from another browser or cart')
-      return { status: 'pending' }
+      return { status: 'unknown' }
     }
     const { status, order, refusal } = await this.settle(own.paymentId, params)
     if (order && ownCartId) {

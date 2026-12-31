@@ -107,7 +107,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expect(checkoutPages.paymentProcessing(page)).toBeVisible()
       await expectNoTechnicalDetail(page, 500)
 
-      // The return page asks again every 2 s
+      // The return page asks again within seconds
       await faults.reset()
       await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete), {
         timeout: 15_000,
