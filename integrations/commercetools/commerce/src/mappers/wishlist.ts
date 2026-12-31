@@ -45,7 +45,8 @@ export async function mapShoppingListToWishlist(
     productIds,
     currentLanguage,
     prices,
-    storeKey
+    storeKey,
+    lineItems.map((item) => item.variant.id)
   )
   const projectionById = new Map<string, ProductProjectionApiResponse>(
     projections.map((product) => [product.id, product])

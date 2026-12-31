@@ -78,16 +78,18 @@ Server.prototype.listen = function (...args) {
 }`
 )}`
 
-/** The built BFF over a fake project with these stores, customers and discount; its environment names no other vendor. */
+/** The built BFF over a fake project with these stores, customers, discount and catalog model; its environment names no other vendor. */
 export async function startShop(
   fakeStores: FakeStore[],
   customers: FakeCustomer[] = [],
-  groupDiscount?: FakeGroupDiscount
+  groupDiscount?: FakeGroupDiscount,
+  model?: 'Modular'
 ) {
   const fake = await serveFakeCommercetools({
     ...assortmentWorld(...fakeStores),
     customers,
     groupDiscount,
+    model,
   })
   const key = () => randomBytes(32).toString('base64')
   const output: string[] = []

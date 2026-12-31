@@ -349,7 +349,18 @@ function createService(
   const serverInStore = mock.fn<(store: unknown) => unknown>(() => ({
     carts: () => ({ withId: () => ({ post: serverPosts }) }),
   }))
-  const server = { inStoreKeyWithStoreKeyValue: serverInStore }
+  const server = {
+    inStoreKeyWithStoreKeyValue: serverInStore,
+    productProjections: () => ({
+      withId: () => ({
+        get: () => ({
+          execute: async () => ({
+            body: { id: 'p-1', masterVariant: { id: 1 } },
+          }),
+        }),
+      }),
+    }),
+  }
   const service = new CartService(
     { getClient: async () => shopper } as never,
     { getClient: () => server } as never,

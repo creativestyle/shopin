@@ -26,6 +26,7 @@ import { mapProductAttributes } from '../mappers/product-attributes'
 import { mapMetaSeo } from '../mappers/seo'
 import { mapVariantsToShopin, mapVariantsToResponse } from '../mappers/variants'
 import { buildInClause } from '../helpers/build-in-clause'
+import { withVariants } from '../helpers/standalone-variants'
 import { toMaxQuantity, variantStock } from '../helpers/variant-stock'
 import {
   ProductProjectionPagedQueryApiResponseSchema,
@@ -154,6 +155,9 @@ export class ProductService {
         )
         .filter(([, url]) => Boolean(url)) as Array<[string, string]>
     )
+    const stockById = new Map(
+      allVariants.map((v) => [String(v.id), variantStock(v)])
+    )
     const configurableOptions = mapConfigurableOptions(
       shopinVariants,
       variantIdToImage,
@@ -196,9 +200,7 @@ export class ProductService {
           defsByName,
           currentLanguage
         ).map((variant) => {
-          const availableQuantity = variantStock(
-            allVariants.find((v) => String(v.id) === variant.id)
-          )
+          const availableQuantity = stockById.get(variant.id)
           return availableQuantity === undefined
             ? variant
             : {
@@ -247,11 +249,19 @@ export class ProductService {
         },
       })
       .execute()
-    const products = new Map(
-      ProductProjectionPagedQueryApiResponseSchema.parse(
-        response.body
-      ).results.map((product) => [product.id, product])
+    const found = await withVariants(
+      this.client,
+      ProductProjectionPagedQueryApiResponseSchema.parse(response.body).results,
+      {
+        // Without a variant number the master variant or a SKU is asked for: any of them
+        read: variants.every(({ variantId }) => /^\d+$/.test(variantId ?? ''))
+          ? variants.map(({ variantId }) => Number(variantId))
+          : 'all',
+        prices,
+        stock: true,
+      }
     )
+    const products = new Map(found.map((product) => [product.id, product]))
     // Outside the store's assortment a product or variant is not sold
     const offered = new Map(
       await Promise.all(
@@ -303,8 +313,12 @@ export class ProductService {
       })
       .execute()
 
-    return ProductProjectionPagedQueryApiResponseSchema.parse(response.body)
-      .results[0]
+    const [product] = await withVariants(
+      this.client,
+      ProductProjectionPagedQueryApiResponseSchema.parse(response.body).results,
+      { read: 'all', prices, stock: true }
+    )
+    return product
   }
 
   /** The product and its tailoring, while the tailoring still has this slug; on a failed tailoring read the index is trusted */

@@ -34,7 +34,22 @@ export function commercetoolsTimeoutMs(
     : COMMERCETOOLS_QUERY_TIMEOUT_MS
 }
 
-const retryingApiFetch = retryingFetch(isCommercetoolsRead)
+/**
+ * Fails an error answer that is not JSON (a proxy's HTML page) as a failed parse. `@commercetools/ts-client` 5 keeps
+ * its status instead, so a proxy's 404 would read as a cart that is gone, and its 400 as an order refused for good.
+ */
+export const jsonErrors =
+  (send: typeof fetch): typeof fetch =>
+  async (url, init) => {
+    const response = await send(url, init)
+    const text = response.ok ? '' : await response.clone().text()
+    if (text) {
+      JSON.parse(text)
+    }
+    return response
+  }
+
+const retryingApiFetch = jsonErrors(retryingFetch(isCommercetoolsRead))
 
 /** The API host's fetch: reads retried (`retryingFetch`), one timeout over all attempts and the body. */
 export const apiHttpClient: typeof fetch = (url, init) =>
@@ -43,7 +58,7 @@ export const apiHttpClient: typeof fetch = (url, init) =>
     signal: AbortSignal.timeout(commercetoolsTimeoutMs(String(url), init)),
   })
 
-const retryingTokenFetch = retryingFetch(() => true)
+const retryingTokenFetch = jsonErrors(retryingFetch(() => true))
 
 /**
  * The client-credentials token flow's fetch: asking for a token changes nothing, so it is retried as a read. The

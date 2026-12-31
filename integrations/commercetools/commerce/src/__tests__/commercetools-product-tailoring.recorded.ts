@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { z } from 'zod'
 import { join } from 'node:path'
 import { NotFoundException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
@@ -17,7 +18,7 @@ import { FilterableAttributesCacheService } from '../services/filterable-attribu
 import { descriptionToRichText } from '../helpers/description-to-rich-text'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import {
-  ProductProjectionPagedQueryApiResponseSchema,
+  ProductProjectionApiResponseSchema,
   type ProductProjectionApiResponse,
 } from '../schemas/product-projection'
 import { FAKE_ENV } from './support/fake-commercetools'
@@ -151,7 +152,7 @@ describe('commercetools product tailoring', () => {
         },
       })
       .execute()
-    return ProductProjectionPagedQueryApiResponseSchema.parse(body).results
+    return z.array(ProductProjectionApiResponseSchema).parse(body.results)
   }
 
   /** The product's card when the shopper searches its original name */

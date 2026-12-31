@@ -21,8 +21,17 @@ export const ProductProjectionApiResponseSchema = z.object({
   categories: z.array(CategoryReferenceSchema).optional(),
 })
 
+/** What a read adds: the product's own attributes, and no master variant (or `{}`) on a Modular project. `withVariants` fills it. */
+export const readProductShape = {
+  attributes: ProductProjectionApiResponseSchema.shape.attributes,
+  masterVariant: z.union([
+    ProductVariantApiResponseSchema.optional(),
+    z.strictObject({}).transform(() => undefined),
+  ]),
+}
+
 export const ProductProjectionPagedQueryApiResponseSchema = z.object({
-  results: z.array(ProductProjectionApiResponseSchema),
+  results: z.array(ProductProjectionApiResponseSchema.extend(readProductShape)),
   total: z.number().int().optional(),
   count: z.number().int().optional(),
   offset: z.number().int().optional(),

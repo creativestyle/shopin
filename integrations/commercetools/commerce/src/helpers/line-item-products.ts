@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import type { Client } from '@integrations/commercetools-core'
-import { LineItemProductApiResponseSchema } from '../schemas/cart'
+import { LineItemProductReadSchema } from '../schemas/cart'
 import type { CartApiResponse } from '../schemas/cart'
 import type { LineItemProducts } from '../mappers/cart'
 import { buildInClause } from './build-in-clause'
+import { withVariants } from './standalone-variants'
 
 const PAGE_LIMIT = 500
 
@@ -26,6 +27,10 @@ export async function fetchLineItemProducts(
       },
     })
     .execute()
-  const products = z.array(LineItemProductApiResponseSchema).parse(body.results)
+  const products = await withVariants(
+    client,
+    z.array(LineItemProductReadSchema).parse(body.results),
+    { read: 'all' }
+  )
   return new Map(products.map((product) => [product.id, product]))
 }

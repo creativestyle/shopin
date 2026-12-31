@@ -190,6 +190,53 @@ describe(
       })
     })
 
+    describe('the same catalog on a Modular project, next to a Classic one', () => {
+      const shops: Shop[] = []
+      before(async () => {
+        const selections = stores([], [{ selection: inclusion, active: true }])
+        shops.push(await startShop(selections))
+        shops.push(await startShop(selections, [], undefined, 'Modular'))
+      })
+      after(() => Promise.all(shops.map(endShop)))
+
+      it('answers listing, search and product page alike', async () => {
+        const paths = [
+          '/productCollection/slug/shirts/page',
+          '/productSearch?query=shirt',
+          '/product/slug/shirt-1/page?variantId=2',
+          '/product/slug/shirt-3/page',
+        ]
+        const [classic, modular] = await Promise.all(
+          shops.map(async (shop) => {
+            const pages = paths.map(shopper(shop, 'de-DE').get)
+            return Promise.all(
+              (await Promise.all(pages)).map((r) =>
+                r.ok ? r.json() : r.status
+              )
+            )
+          })
+        )
+        assert.deepEqual(modular, classic)
+        assert.equal(modular?.[3], 404)
+        assert.deepEqual(
+          shops.map(({ fake }) =>
+            fake.requests.some((r) => r.path.startsWith('/variant-projections'))
+          ),
+          [false, true]
+        )
+      })
+
+      it('adds the chosen variant, the first offered without one, and refuses an excluded one', async () => {
+        for (const shop of shops) {
+          const eu = shopper(shop, 'de-DE')
+          assert.equal((await eu.addToCart('prod-1', '2')).status, 201)
+          assert.equal((await eu.addToCart('prod-1')).status, 201)
+          assert.equal((await eu.addToCart('prod-1', '3')).status, 400)
+          assert.deepEqual(addedVariants(shop.fake.requests), [2, 1])
+        }
+      })
+    })
+
     describe('a store whose read fails before it was ever read', () => {
       let shop: Shop
       before(async () => {

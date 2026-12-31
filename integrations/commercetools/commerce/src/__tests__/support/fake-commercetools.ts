@@ -51,6 +51,8 @@ const shirts = {
 const CATEGORIES = [root, shirts]
 type FakeCategory = (typeof CATEGORIES)[number]
 
+type FakeAttribute = { name: string; value: unknown }
+
 /** Shirt `n`; its master variant has the first SKU, each further one a variant */
 const product = (n: number, skus = [`SKU-${n}`]) => {
   const price = { id: `price-${n}`, value: money(1000 * n) }
@@ -59,11 +61,14 @@ const product = (n: number, skus = [`SKU-${n}`]) => {
     sku,
     price,
     prices: [price],
-    attributes: [],
+    attributes: [] as FakeAttribute[],
     images: [image(`shirt-${n}`)],
+    availability: undefined as { availableQuantity: number } | undefined,
   })
   return {
     id: `prod-${n}`,
+    attributes: undefined as FakeAttribute[] | undefined,
+    productType: undefined as object | undefined,
     createdAt: '2026-01-01T00:00:00.000Z',
     name: { 'en-US': `Shirt ${n}`, 'de-DE': `Hemd ${n}` } as Localized,
     slug: { 'en-US': `shirt-${n}`, 'de-DE': `hemd-${n}` } as Localized,
@@ -194,6 +199,8 @@ export interface FakeStore {
   id: string
   key: string
   selections: { selection: FakeSelection; active: boolean }[]
+  /** The distribution channel its prices come from */
+  channel?: string
   /** Its read fails with this status: 500 a platform failure, 404 a store that no longer exists */
   failsWith?: 404 | 500
 }
@@ -221,6 +228,8 @@ export interface FakeWorld {
   stores: FakeStore[]
   customers?: FakeCustomer[]
   groupDiscount?: FakeGroupDiscount
+  /** The catalog model: `Modular` answers products without their variants, which are resources of their own */
+  model?: 'Modular'
 }
 
 /** Three shirts with their tailorings in the FAKE_STORES, no store with selections: what the contract reads */
@@ -376,6 +385,35 @@ function projectionFilter(
   return undefined
 }
 
+/** `product(id in ("x"))`, optionally `and variantId in (1, 2)`: the variant projections it asks for */
+function variantProjections(world: FakeWorld, where: string) {
+  const known =
+    /^product\(id in \((.*?)\)\)(?: and variantId in \(([\d, ]+)\))?$/.exec(
+      where
+    )
+  if (!known) {
+    throw new Error(`fake commercetools: unknown variant predicate: ${where}`)
+  }
+  const ids = quoted(known[1]!)
+  const numbers = known[2]?.split(', ').map(Number)
+  return world.products
+    .filter((p) => ids.includes(p.id))
+    .flatMap((p) =>
+      [p.masterVariant, ...p.variants]
+        .filter(Boolean)
+        .map(({ id, sku, price, images, attributes }, i) => ({
+          variantId: id,
+          product: { typeId: 'product', id: p.id },
+          default: i === 0,
+          attributes: [...(p.attributes ?? []), ...attributes],
+          sku,
+          price,
+          images,
+        }))
+    )
+    .filter((v) => !numbers || numbers.includes(v.variantId))
+}
+
 /** Carts, or one by id: the project's or the shopper's, of a Store or of the whole project */
 const CARTS = /^(?:\/in-store\/key=([^/]+))?\/(?:me\/)?carts(?:\/([^/]+))?$/
 
@@ -395,6 +433,12 @@ function api(world: FakeWorld) {
   const store = (key: string) => world.stores.find((s) => s.key === key)
   const offeredIn = (s: FakeStore | undefined, p: FakeProduct) =>
     !!s && offeredSkus(s, p).length > 0
+  const modular = world.model === 'Modular'
+  /** The product as its projection has it; the documentation has a Modular one's master variant omitted and empty */
+  const asRead = ({ masterVariant, variants, ...p }: FakeProduct) =>
+    !modular
+      ? { ...p, masterVariant, variants }
+      : { ...p, variants: [], ...(p.id !== 'prod-1' && { masterVariant: {} }) }
   const productById = (id: string) => world.products.find((p) => p.id === id)
 
   /** Name criteria (prefix, wildcard) on the product's name; it has no search keywords */
@@ -542,7 +586,7 @@ function api(world: FakeWorld) {
         key,
         countries: [{ code: 'US' }],
         ...(found && {
-          distributionChannels: [],
+          distributionChannels: found.channel ? [{ id: found.channel }] : [],
           productSelections: found.selections.map(({ selection, active }) => ({
             productSelection: {
               typeId: 'product-selection',
@@ -582,7 +626,7 @@ function api(world: FakeWorld) {
       if (!filter) {
         throw unexpected(method, url, 'unknown predicate')
       }
-      return { results: world.products.filter(filter) }
+      return { results: world.products.filter(filter).map(asRead) }
     }
     let match = /^\/product-projections\/([^/]+)$/.exec(path)
     if (method === 'GET' && match) {
@@ -590,7 +634,39 @@ function api(world: FakeWorld) {
       if (!found) {
         throw new ApiError(404)
       }
-      return found
+      return asRead(found)
+    }
+    if (method === 'GET' && path === '/variant-projections') {
+      const { searchParams: params } = url
+      const limit = Number(params.get('limit'))
+      const offset = Number(params.get('offset'))
+      // The documentation names no other field to sort by
+      const sorted = params.get('sort') === 'id asc'
+      if (!modular || limit > LIMIT.max || offset > 10_000 || !sorted) {
+        throw unexpected(method, url)
+      }
+      const found = variantProjections(world, where)
+      // An order by id says nothing about the numbers: here, the highest come first
+      found.sort((a, b) => b.variantId - a.variantId)
+      const priced = params.has('priceCurrency')
+      return {
+        limit,
+        offset,
+        // "limited to the maximum `offset` when the results are filtered"
+        total: Math.min(found.length, 10_000),
+        results: found
+          .slice(offset, offset + limit)
+          .map(({ price, ...v }) => (priced ? { ...v, price } : v)),
+      }
+    }
+    if (method === 'GET' && path === '/inventory') {
+      const skus = quoted(where)
+      return {
+        results: world.products
+          .flatMap((p) => [p.masterVariant, ...p.variants])
+          .filter((v) => skus.includes(v.sku) && v.availability)
+          .map((v) => ({ sku: v.sku, ...v.availability })),
+      }
     }
     match = /^\/in-store\/key=([^/]+)\/product-tailoring$/.exec(path)
     if (method === 'GET' && match) {

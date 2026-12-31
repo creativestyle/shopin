@@ -228,6 +228,14 @@ describe('CommercetoolsCartService.addLineItems', () => {
     const client = {
       inStoreKeyWithStoreKeyValue: (): unknown => client,
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
+      // The line without a variant id is asked which model its product is of
+      productProjections: () => ({
+        withId: () => ({
+          get: () => ({
+            execute: async () => ({ body: product('product-2', [variant(1)]) }),
+          }),
+        }),
+      }),
     }
     mock.method(
       CartService.prototype as unknown as { getCartVersion: () => unknown },

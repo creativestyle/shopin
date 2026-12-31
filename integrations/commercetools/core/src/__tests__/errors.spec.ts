@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { ClientBuilder } from '@commercetools/ts-client'
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { classifyCommercetoolsError } from '../errors'
+import { jsonErrors } from '../http-client'
 
 /** What a commercetools call throws when the HTTP call ends the way `fetch` does here. */
 async function clientError(
@@ -14,13 +15,13 @@ async function clientError(
         host: 'https://auth.example.test',
         projectKey: 'project',
         credentials: { clientId: 'id', clientSecret: 'secret' },
-        httpClient: tokenHost,
+        httpClient: jsonErrors(tokenHost),
       })
     : new ClientBuilder()
   const client = builder
     .withHttpMiddleware({
       host: 'https://api.example.test',
-      httpClient: fetch as never,
+      httpClient: jsonErrors(fetch),
     })
     .build()
   return createApiBuilderFromCtpClient(client)

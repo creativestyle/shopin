@@ -3,6 +3,7 @@ import { SALUTATION_OPTIONS } from '@config/constants'
 import { LocalizedStringApiResponseSchema } from './localized-string'
 import { ProductVariantApiResponseSchema } from './product-variant'
 import { ProductTypeReferenceApiResponseSchema } from './product-type'
+import { readProductShape } from './product-projection'
 import { ShippingMethodCustomApiResponseSchema } from './shipping-method-custom'
 
 const TypedMoneyApiResponseSchema = z.object({
@@ -77,6 +78,10 @@ export const LineItemProductApiResponseSchema = z.object({
   variants: z.array(ProductVariantApiResponseSchema).optional(),
   productType: ProductTypeReferenceApiResponseSchema.optional(),
 })
+
+/** The product as read, before `withVariants`. */
+export const LineItemProductReadSchema =
+  LineItemProductApiResponseSchema.extend(readProductShape)
 
 export const InventoryModeApiResponseSchema = z.enum([
   'None',
