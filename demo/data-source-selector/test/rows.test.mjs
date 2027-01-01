@@ -4,7 +4,10 @@ import { buildRows } from '../src/rows.ts'
 import { build, withoutCommercetools } from './build.mjs'
 
 test('lists each category with integrations by declared name and description, the current one selected', () => {
-  const rows = buildRows(build, 'commercetools_algolia_none_none_commercetools')
+  const rows = buildRows(
+    build,
+    'commercetools_algolia_none_none_commercetools_none'
+  )
 
   assert.deepEqual(
     rows.map(({ category, options }) => [
@@ -34,7 +37,7 @@ test('lists each category with integrations by declared name and description, th
 test('a choice no installed combination supports is disabled, with the facts of why (the page words them)', () => {
   const [commerce] = buildRows(
     build,
-    'commercetools_algolia_none_none_commercetools'
+    'commercetools_algolia_none_none_commercetools_none'
   )
   const mock = commerce.options.find((o) => o.id === 'mock')
 
@@ -59,15 +62,15 @@ test('a choice that works only with another category switched says so before it 
   const coupled = {
     integrations: { ...build.integrations, search: [], cms },
     selections: ['mock', 'commercetools'].flatMap((platform) =>
-      cms.map(({ id }) => `${platform}_none_${id}_none_${platform}`)
+      cms.map(({ id }) => `${platform}_none_${id}_none_${platform}_none`)
     ),
   }
-  const [commerce] = buildRows(coupled, 'mock_none_contentful_none_mock')
+  const [commerce] = buildRows(coupled, 'mock_none_contentful_none_mock_none')
   const commercetools = commerce.options.find((o) => o.id === 'commercetools')
 
   assert.equal(
     commercetools.selection,
-    'commercetools_none_contentful_none_commercetools'
+    'commercetools_none_contentful_none_commercetools_none'
   )
   assert.deepEqual(commercetools.alsoSwitches, ['auth'])
 })
@@ -89,7 +92,7 @@ test('leaving an integration out removes only the selections that name it', () =
   const mock = search.options.find((o) => o.id === 'mock')
 
   // the visitor is not on it, and it names no left-out integration
-  assert.equal(mock.selection, 'mock_mock_none_none_mock')
+  assert.equal(mock.selection, 'mock_mock_none_none_mock_none')
 })
 
 test('an integration left out only because it requires one left out keeps the requires reason', () => {

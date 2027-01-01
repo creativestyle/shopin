@@ -423,7 +423,8 @@ function generatedConfig(shop) {
     ...Object.entries({ ...shop.categories, ...shop.own })
       .filter(([, ids]) => ids.length)
       .map(
-        ([category, ids]) => `  ${category}: ${choices(shop, category, ids)},`,
+        ([category, ids]) =>
+          `  "${category}": ${choices(shop, category, ids)},`,
       ),
     ...(shop.returns ? [`  returns: ${JSON.stringify(shop.returns)},`] : []),
     "};",

@@ -1,3 +1,4 @@
+import { BOT_PROTECTION_TOKEN_HEADER_NAME } from './auth'
 import { INTEGRATIONS_HEADER } from './data-source'
 import { SYNTHETIC_TRAFFIC_HEADER } from './synthetic-traffic'
 
@@ -23,4 +24,5 @@ export const DEFAULT_CORS_HEADERS = [
   'x-correlation-id',
   'x-next-draft-mode',
   SYNTHETIC_TRAFFIC_HEADER,
+  BOT_PROTECTION_TOKEN_HEADER_NAME,
 ] as const

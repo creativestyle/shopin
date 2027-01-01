@@ -33,8 +33,8 @@ const DEMO = resolveIntegrations(
 )
 const VISITOR = {
   'acme': undefined,
-  'acme-finder': 'acme_finder_none_none_none',
-  'mock': 'mock_acme-search_none_none_none',
+  'acme-finder': 'acme_finder_none_none_none_none',
+  'mock': 'mock_acme-search_none_none_none_none',
 } as const
 
 function createCookieJar() {

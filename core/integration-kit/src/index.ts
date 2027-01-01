@@ -5,7 +5,14 @@ import type {
 import type { ReturnsSettings } from '@core/contracts/order/return'
 
 /** SHOPin's integration categories. `commerce` is required (`REQUIRED_CATEGORIES` in `./core`), every other one is optional. */
-export const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
+export const CATEGORIES = [
+  'commerce',
+  'search',
+  'cms',
+  'psp',
+  'auth',
+  'bot-protection',
+] as const
 
 export type Category = (typeof CATEGORIES)[number]
 
@@ -49,7 +56,7 @@ export function defineIntegration<C extends string>(
 
 /** What each category's port serves: the services the BFF calls for that category. */
 export interface PortServices {
-  commerce: Pick<
+  'commerce': Pick<
     AllServices,
     | 'productService'
     | 'productCollectionService'
@@ -65,10 +72,11 @@ export interface PortServices {
     | 'paidOrderService'
     | 'wishlistService'
   >
-  search: Pick<AllServices, 'searchService'>
-  cms: Pick<AllServices, 'pageService' | 'layoutService'>
-  psp: Pick<AllServices, 'paymentService'>
-  auth: AllAuthServices
+  'search': Pick<AllServices, 'searchService'>
+  'cms': Pick<AllServices, 'pageService' | 'layoutService'>
+  'psp': Pick<AllServices, 'paymentService'>
+  'auth': AllAuthServices
+  'bot-protection': Pick<AllServices, 'botProtectionService'>
 }
 
 /** A category's port: the provider an integration's module exports under its port token. */

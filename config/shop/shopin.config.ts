@@ -14,6 +14,7 @@ export default {
   cms: "mock",
   psp: "mock",
   auth: "mock",
+  "bot-protection": "mock",
   // Returns: the window in days after a delivery, the cost per currency in minor units (0 = free)
   returns: { enabled: true, windowDays: 14, cost: { USD: 0, EUR: 0 } },
 } satisfies ShopConfig;

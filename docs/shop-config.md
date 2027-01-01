@@ -22,6 +22,7 @@ key has none and must be given. `none`: left out, the shop goes without it.
 | `cms`                   | none     | Pages, header and footer                                                                                                              |
 | `psp`                   | none     | Payment                                                                                                                               |
 | `auth`                  | none     | Sign-in; left out, the shop serves guests only                                                                                        |
+| `bot-protection`        | none     | A challenge on sign-up, the e-mail forms and repeated sign-in; left out, none ([below](#bot-protection))                              |
 
 A category names an integration (`commerce: 'mock'`), or one with options:
 `commerce: { use: 'commercetools', options: { shippingMode: 'Single' } }`.
@@ -35,6 +36,21 @@ An integration that is not listed has no options. The variable gives the option 
 | `commercetools/commerce` | `storeKeys`     | required           | `COMMERCETOOLS_STORE_KEYS` | The commercetools Store per language, e.g. `{ 'en-US': 'us-store' }`; every language needs one            |
 | `commercetools/commerce` | `shippingMode`  | `"Multiple"`       | none                       | New carts ship to several addresses, or with `Single` to one                                              |
 | `commercetools/commerce` | `inventoryMode` | `"ReserveOnOrder"` | none                       | Stock is checked and deducted with the order; `TrackOnly` deducts without a check, `None` leaves it alone |
+
+## Bot protection
+
+With a `bot-protection` integration the BFF asks for a solved challenge on sign-up, forgot-password and
+resend-verification, and on sign-in after 5 failures for one e-mail address within 15 minutes. The storefront sends the
+token in the header `X-Bot-Protection-Token`; without an accepted one the answer is 400 with
+`reason: "challengeRequired"`, the same for a known and an unknown address.
+
+- **The storefront shows no challenge yet.** With a real vendor nobody can sign up, reset a password or get the
+  verification e-mail again until it does.
+- **The committed config uses the mock**, which lets a request without a token pass and stops no bot. For production
+  leave it out (`npm run use bot-protection none`) or choose a vendor.
+- **Failed sign-ins are counted in each BFF process:** with N instances an address gets N times 5 guesses, and a restart
+  clears the count. The rate limit (`BFF_RATE_LIMIT_ENABLED`) is a separate protection; keep it on.
+- **While the vendor is down** these routes answer 502, 503 or 504. Sign-in works, except for addresses with 5 failures.
 
 ## Secrets
 

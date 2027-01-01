@@ -1,6 +1,13 @@
 import { z } from 'zod'
 
-const CategorySchema = z.enum(['commerce', 'search', 'cms', 'psp', 'auth'])
+const CategorySchema = z.enum([
+  'commerce',
+  'search',
+  'cms',
+  'psp',
+  'auth',
+  'bot-protection',
+])
 
 /** Which integration serves each category for the request: the shop config's, or a demo visitor's choice. */
 export const CapabilitiesResponseSchema = z.object({
@@ -9,11 +16,12 @@ export const CapabilitiesResponseSchema = z.object({
   selection: z.string(),
   /** null where the shop leaves the category out (search then is the commerce integration's own) */
   integrations: z.object({
-    commerce: z.string(),
-    search: z.string().nullable(),
-    cms: z.string().nullable(),
-    psp: z.string().nullable(),
-    auth: z.string().nullable(),
+    'commerce': z.string(),
+    'search': z.string().nullable(),
+    'cms': z.string().nullable(),
+    'psp': z.string().nullable(),
+    'auth': z.string().nullable(),
+    'bot-protection': z.string().nullable(),
   }),
   /** Categories whose platform rejected the credentials at start; they answer 503. A fixed reason, nothing more. */
   unavailable: z.partialRecord(
