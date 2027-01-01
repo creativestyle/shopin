@@ -4,7 +4,7 @@ NestJS module that serves product search from [Algolia](https://www.algolia.com/
 
 ## Overview
 
-`AlgoliaApiModule` registers the Algolia client and the `ALGOLIA_SERVICE_PROVIDER`, whose `AlgoliaSearchService` implements the BFF's product-search contract. The mappers turn Algolia hits, facets and price ranges into SHOPin's product and facet types.
+`AlgoliaApiModule` registers the Algolia client and the `ALGOLIA_SERVICE_PROVIDER`, whose `AlgoliaSearchService` implements the BFF's product-search contract. The mappers turn Algolia hits, facets and price ranges into SHOPin's product and facet types. Every answer is checked against `src/schemas.ts` first; one that does not match answers 502. The index's `responseFields` setting must therefore keep `hits` and `nbHits` (Algolia's default `*` does): without `nbHits`, every product search answers 502.
 
 ## Environment Variables
 

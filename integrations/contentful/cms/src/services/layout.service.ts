@@ -3,6 +3,7 @@ import type {
   HeaderResponse,
   FooterResponse,
 } from '@core/contracts/content/layout'
+import { parseAnswer } from '@core/integration-kit'
 import { ContentfulGraphQLClientService } from '../client/contentful-graphql-client.service'
 import { HeaderLayoutApiResponseSchema } from '../schemas/header'
 import { FooterLayoutApiResponseSchema } from '../schemas/footer'
@@ -25,10 +26,12 @@ export class LayoutService extends ContentfulBaseService {
     preview = false
   ): Promise<HeaderResponse | null> {
     const data = await this.request(LayoutHeaderQuery, { locale }, preview)
-    const parsed = HeaderLayoutApiResponseSchema.parse(data)
-    const topBarItems = parsed?.topBarCollection?.items ?? []
-    const header = topBarItems[0]
-    return mapTopBarItemToHeaderResponse(header)
+    const { topBarCollection } = parseAnswer(
+      'contentful layout.header',
+      HeaderLayoutApiResponseSchema,
+      data
+    )
+    return mapTopBarItemToHeaderResponse(topBarCollection.items[0])
   }
 
   async getFooter(
@@ -36,9 +39,12 @@ export class LayoutService extends ContentfulBaseService {
     preview = false
   ): Promise<FooterResponse | null> {
     const data = await this.request(LayoutFooterQuery, { locale }, preview)
-    const parsed = FooterLayoutApiResponseSchema.parse(data)
-    const footerItems = parsed?.footerCollection?.items ?? []
-    const footer = footerItems[0]
+    const { footerCollection } = parseAnswer(
+      'contentful layout.footer',
+      FooterLayoutApiResponseSchema,
+      data
+    )
+    const footer = footerCollection.items[0]
     if (!footer) {
       return null
     }

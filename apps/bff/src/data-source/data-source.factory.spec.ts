@@ -1,4 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common'
+import { PlatformAnswerError } from '@core/integration-kit'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import {
   outsideSignIn,
@@ -370,6 +371,32 @@ describe('DataSourceFactory platform failures', () => {
 
     expect(failing.fail).toHaveBeenCalledTimes(BREAKER_FAILURES)
   })
+
+  it.each([
+    ['with', true],
+    ['without', false],
+  ])(
+    'answers 502 for an answer that does not match its schema, %s a classifier, and still asks the platform after BREAKER_FAILURES of them',
+    async (_, withClassifier) => {
+      const integrations = integrationsWith(withClassifier)
+      const { pageService } = factoryFor(integrations)(
+        selectionFor(integrations, undefined),
+        new Set(),
+        ...portsOf(integrations)
+      ).getServices()
+      const mismatch = new PlatformAnswerError('vendor page.get slug wrong')
+      failing.fail.mockClear()
+
+      for (let i = 0; i < BREAKER_FAILURES + 1; i++) {
+        failing.fail.mockRejectedValueOnce(mismatch)
+        await expect(
+          (pageService as unknown as typeof failing).fail()
+        ).rejects.toMatchObject({ status: 502, cause: mismatch })
+      }
+
+      expect(failing.fail).toHaveBeenCalledTimes(BREAKER_FAILURES + 1)
+    }
+  )
 })
 
 describe('a category whose platform rejected the credentials at start', () => {

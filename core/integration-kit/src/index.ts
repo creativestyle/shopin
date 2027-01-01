@@ -196,3 +196,4 @@ export const optionsToken = (port: string) => `${port}:options`
 
 export * from './retry'
 export * from './guest-cart'
+export * from './platform-answer'

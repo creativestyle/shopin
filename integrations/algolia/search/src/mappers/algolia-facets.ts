@@ -1,18 +1,12 @@
 import type { Facet, FacetTerm } from '@core/contracts/product-collection/facet'
 import { getLocalizedString, LanguageTagUtils } from '@core/i18n'
-import type { FacetableFieldType } from '@config/constants'
+import type { AttributeMetadata } from '../schemas'
 import {
   inferDisplayType,
   stripColorSuffix,
   extractColorHex,
 } from './algolia-facet-utils'
 import { buildAlgoliaAttrKey } from './algolia-query-utils'
-
-export interface AttributeMetadata {
-  name: string
-  label: Record<string, string>
-  fieldType: FacetableFieldType
-}
 
 export function mapAlgoliaFacets(
   algoliaFacets: Record<string, Record<string, number>> | undefined,

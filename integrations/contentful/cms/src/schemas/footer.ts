@@ -52,12 +52,7 @@ export const FooterItemApiResponseSchema = z.object({
 
 /** GraphQL response shape for layout footer query. */
 export const FooterLayoutApiResponseSchema = z.object({
-  footerCollection: z
-    .object({
-      items: z.array(FooterItemApiResponseSchema).optional().nullable(),
-    })
-    .optional()
-    .nullable(),
+  footerCollection: z.object({ items: z.array(FooterItemApiResponseSchema) }),
 })
 
 export type FooterLinkApiResponse = z.infer<typeof FooterLinkApiResponseSchema>

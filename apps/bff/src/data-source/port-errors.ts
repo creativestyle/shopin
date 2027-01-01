@@ -7,7 +7,11 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common'
-import type { ClassifyError, PortErrorKind } from '@core/integration-kit'
+import {
+  PlatformAnswerError,
+  type ClassifyError,
+  type PortErrorKind,
+} from '@core/integration-kit'
 import {
   unavailableCode,
   type CapabilityCategory,
@@ -66,19 +70,23 @@ export function portError(kind: PortErrorKind, cause: unknown): HttpException {
 }
 
 /**
- * A port's services, each method's errors passed through the integration's `classify`. Calls inside the
- * integration don't go through here, so its own checks keep seeing the platform's errors.
+ * A port's services, each method's errors passed through the integration's `classify`, when it has one. An answer that
+ * does not match its schema is a 502 with or without it, and no failure for the breaker: the platform did answer. Calls
+ * inside the integration don't go through here, so its own checks keep seeing the platform's errors.
  */
 export function translateErrors<T extends object>(
   services: T,
-  classify: ClassifyError
+  classify?: ClassifyError
 ): T {
   const translate = (error: unknown) => {
     if (error instanceof HttpException) {
       return error
     }
+    if (error instanceof PlatformAnswerError) {
+      return new BadGatewayException(error.message, { cause: error })
+    }
     try {
-      const kind = classify(error)
+      const kind = classify?.(error)
       return kind ? portError(kind, error) : error
     } catch {
       // A classifier bug must not hide the platform's error
@@ -160,7 +168,7 @@ export const unavailable = (category: CapabilityCategory) =>
 /** The port as the BFF uses it: whatever services it hands out, with their errors translated. */
 export function translatePort<P extends object>(
   port: P,
-  classify: ClassifyError
+  classify?: ClassifyError
 ): P {
   return wrapPort(port, (services) => translateErrors(services, classify))
 }

@@ -14,20 +14,28 @@ const localeSlugFields = Object.fromEntries(
   ])
 )
 
+interface ParentPageApiResponse {
+  slug?: string | null
+  pageTitle?: string | null
+  parentPage?: ParentPageApiResponse | null
+}
+
+const ParentPageApiResponseSchema: z.ZodType<ParentPageApiResponse> = z.lazy(
+  () =>
+    z.object({
+      slug: z.string().optional().nullable(),
+      pageTitle: z.string().optional().nullable(),
+      parentPage: ParentPageApiResponseSchema.optional().nullable(),
+    })
+)
+
 /** Single page item from Contentful pageCollection. */
 export const PageItemApiResponseSchema = z.object({
   slug: z.string(),
   ...localeSlugFields,
   pageTitle: z.string().optional().nullable(),
   pageTitleVisibility: z.string().optional().nullable(),
-  parentPage: z
-    .object({
-      slug: z.string().optional().nullable(),
-      pageTitle: z.string().optional().nullable(),
-      parentPage: z.unknown().optional().nullable(),
-    })
-    .optional()
-    .nullable(),
+  parentPage: ParentPageApiResponseSchema.optional().nullable(),
   metaTitle: z.string().optional().nullable(),
   metaDescription: z.string().optional().nullable(),
   ogImage: ContentfulImageApiResponseSchema,
@@ -43,12 +51,7 @@ export const PageItemApiResponseSchema = z.object({
 
 /** GraphQL response shape for pageCollection query. */
 export const PageCollectionApiResponseSchema = z.object({
-  pageCollection: z
-    .object({
-      items: z.array(PageItemApiResponseSchema).optional().nullable(),
-    })
-    .optional()
-    .nullable(),
+  pageCollection: z.object({ items: z.array(PageItemApiResponseSchema) }),
 })
 
 export type PageItemApiResponse = z.infer<typeof PageItemApiResponseSchema>

@@ -5,7 +5,7 @@ import {
   SORT_OPTIONS,
 } from '@config/constants'
 import type { FacetableFieldType, SortOption } from '@config/constants'
-import type { AttributeMetadata } from './algolia-facets'
+import type { AttributeMetadata } from '../schemas'
 
 export interface AlgoliaFieldNames {
   langKey: string

@@ -1,4 +1,5 @@
 // `@core/integration-kit/testing`: what an integration's own tests use to show it holds its category's contract.
+import { isDeepStrictEqual } from 'node:util'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import { ProductResponseSchema } from '@core/contracts/product/product'
 import { VariantSaleStatusSchema } from '@core/contracts/product/variant-sale-status'
@@ -36,6 +37,7 @@ import {
 } from '@core/contracts/order/order'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import type { PortServices } from './index'
+import { PlatformAnswerError } from './platform-answer'
 
 interface Schema {
   safeParse(value: unknown): {
@@ -1320,5 +1322,106 @@ export async function paymentContract({
       `a ${payment.status} payment given back reads as ${status}`
     )
   })
+  return problems
+}
+
+/** An integration's calls on a faked platform, for `malformedAnswerContract`. */
+export interface MalformedAnswerTarget {
+  /**
+   * The calls by name, on a freshly built integration (no cache of an earlier run). The fake platform passes every
+   * answer's parsed body through `change` with a name for it (`cart`, `settings`), and gives every field the
+   * integration reads a value: an empty one is not tried.
+   */
+  open(
+    change: (name: string, answer: unknown) => unknown
+  ): Record<string, () => Promise<unknown>>
+  /** What is left out on purpose when wrong: `<answer name>.<path>`, with everything below it */
+  tolerated?: readonly string[]
+}
+
+const pathsOf = (value: unknown, path: string[] = []): string[][] =>
+  value === null || value === undefined
+    ? []
+    : [
+        path,
+        ...(typeof value === 'object'
+          ? Object.entries(value).flatMap(([key, item]) =>
+              pathsOf(item, [...path, key])
+            )
+          : []),
+      ]
+
+/** The answer with a value of another type at the path (a number becomes text); as a whole, `{}`. */
+function withWrong(answer: unknown, path: string[]): unknown {
+  const key = path.at(-1)
+  if (key === undefined) {
+    return {}
+  }
+  type Fields = Record<string, unknown> | undefined
+  const parent = path
+    .slice(0, -1)
+    .reduce((at, part) => at?.[part] as Fields, answer as Fields)
+  if (parent?.[key] !== undefined) {
+    parent[key] = typeof parent[key] === 'string' ? 7 : 'wrong'
+  }
+  return answer
+}
+
+/**
+ * A malformed platform answer ends in a `PlatformAnswerError`, which the BFF answers with 502, never in a partly mapped
+ * answer. Runs each call once as it is, then once for every field of every answer with that field wrong, and once with
+ * the whole answer `{}`: each run is refused, or answers exactly as before (nothing reads the field). Returns the
+ * problems; none when the integration checks what it reads.
+ */
+export async function malformedAnswerContract({
+  open,
+  tolerated = [],
+}: MalformedAnswerTarget): Promise<string[]> {
+  const problems: string[] = []
+  const leftOut = new Set<string>()
+  for (const name of Object.keys(open((_, answer) => answer))) {
+    const run = async (change: (name: string, answer: unknown) => unknown) =>
+      open((of, answer) => change(of, structuredClone(answer)))[name]!()
+    const answers = new Map<string, unknown>()
+    const right = await run((of, answer) => {
+      answers.set(of, structuredClone(answer))
+      return answer
+    }).catch((error: unknown) => {
+      problems.push(`${name}: fails on the right answers: ${String(error)}`)
+      return REFUSED
+    })
+    if (right === REFUSED) {
+      continue
+    }
+    if (!answers.size) {
+      problems.push(`${name}: passes no platform answer through change`)
+    }
+    for (const [of, answer] of answers) {
+      for (const path of pathsOf(answer)) {
+        const at = [of, ...path].join('.')
+        const allowed = tolerated.find((one) => `${at}.`.startsWith(`${one}.`))
+        try {
+          const result = await run((asked, given) =>
+            asked === of ? withWrong(given, path) : given
+          )
+          if (isDeepStrictEqual(result, right)) {
+            continue
+          }
+          if (allowed) {
+            leftOut.add(allowed)
+          } else {
+            problems.push(`${name}: a wrong ${at} is not refused`)
+          }
+        } catch (error) {
+          if (!(error instanceof PlatformAnswerError)) {
+            problems.push(`${name}: a wrong ${at} throws ${String(error)}`)
+          }
+        }
+      }
+    }
+  }
+  for (const one of tolerated.filter((path) => !leftOut.has(path))) {
+    problems.push(`tolerated ${one}: a wrong one is not left out`)
+  }
   return problems
 }

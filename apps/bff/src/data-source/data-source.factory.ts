@@ -67,11 +67,7 @@ export class DataSourceFactory {
     if (this.unavailable.has(chosen)) {
       return refusePort(port, category)
     }
-    const { classifyError } = chosen.integration
-    if (!classifyError) {
-      return port
-    }
-    const translated = translatePort(port, classifyError)
+    const translated = translatePort(port, chosen.integration.classifyError)
     return this.breakers.get(chosen)?.guard(translated, category) ?? translated
   }
 

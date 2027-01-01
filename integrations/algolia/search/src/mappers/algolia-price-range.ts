@@ -1,8 +1,7 @@
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 import { resolveCurrencyFromLanguage } from '@core/i18n'
-import type { SearchResponse } from 'algoliasearch'
-import type { AlgoliaProductHit } from './algolia-hit-to-product'
+import type { AlgoliaPriceStats, AlgoliaProductHit } from '../schemas'
 import { buildAlgoliaFieldNames } from './algolia-query-utils'
 
 type PriceMoney = Required<Pick<PriceRange, 'currency' | 'fractionDigits'>>
@@ -21,15 +20,11 @@ export function algoliaPriceMoney(
 }
 
 export function mapAlgoliaPriceRange(
-  statsResponse: SearchResponse<AlgoliaProductHit>,
+  { facets_stats }: AlgoliaPriceStats,
   priceField: string,
   money: PriceMoney
 ): PriceRange | undefined {
-  const stats = (
-    statsResponse as SearchResponse<AlgoliaProductHit> & {
-      facets_stats?: Record<string, { min: number; max: number }>
-    }
-  ).facets_stats?.[priceField]
+  const stats = facets_stats?.[priceField]
   if (!stats) {
     return undefined
   }
