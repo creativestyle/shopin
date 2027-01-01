@@ -2,6 +2,8 @@
 
 import { bffFetch as baseBffFetch, type BffFetchOptions } from './bff-fetch'
 import { getBffServerUrl } from './bff-utils-server'
+import { readInternalSecret } from './internal-secret'
+import { INTERNAL_SECRET_HEADER } from '@config/constants'
 import { getLocale } from 'next-intl/server'
 import { logger } from '@/lib/logger'
 import { getDraftModeHeaderValue } from '@/lib/draft-mode'
@@ -20,6 +22,7 @@ import {
  * - Uses the internal BFF URL (NEXT_BFF_INTERNAL_URL)
  * - Automatically gets the current locale from next-intl server context
  * - Reads variant from request context (set by initRouteContext in the [variant]/[locale] layout)
+ * - Sends BFF_INTERNAL_SECRET when it is set, so the BFF does not count the calls against the Next server's address
  * - Logs network errors only (BFF never sees these: connection refused, timeout, etc.)
  *   and rethrows connection failures as BffUnreachableError.
  *   For 4xx/5xx the BFF already logs; callers can throw or handle as needed.
@@ -55,6 +58,7 @@ export async function createBffFetchServer(opts?: {
   const requestVariant = getRequestVariant()
   const resolvedVariantHeaders =
     requestVariant !== undefined ? variantHeaders(requestVariant) : undefined
+  const internalSecret = readInternalSecret()
   const log = opts?.logger ?? logger
 
   return {
@@ -66,6 +70,10 @@ export async function createBffFetchServer(opts?: {
         }
         if (opts?.isDraft === true) {
           extraOpts.draftToken = getDraftModeHeaderValue()
+        }
+        if (internalSecret) {
+          extraOpts.headers = new Headers(options?.headers)
+          extraOpts.headers.set(INTERNAL_SECRET_HEADER, internalSecret)
         }
         return await baseBffFetch(
           baseUrl,

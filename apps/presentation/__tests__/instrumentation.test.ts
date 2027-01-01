@@ -87,6 +87,20 @@ it('stops the server on a maintenance value it cannot read, naming the variable'
   expect(exit).toHaveBeenCalledWith(1)
 })
 
+it('stops the server on a BFF_INTERNAL_SECRET no header can carry, without quoting it', async () => {
+  process.env.SITE_URLS = 'https://shop.example'
+  delete process.env.MAINTENANCE_MODE
+  process.env.BFF_INTERNAL_SECRET = 'first-half\nsecond-half'
+  await register()
+  expect(fatal).toHaveBeenCalledWith(
+    expect.stringContaining('BFF_INTERNAL_SECRET')
+  )
+  expect(fatal).not.toHaveBeenCalledWith(
+    expect.stringMatching(/first-half|second-half/)
+  )
+  expect(exit).toHaveBeenCalledWith(1)
+})
+
 it('starts on valid settings', async () => {
   process.env.SITE_URLS = 'https://shop.example'
   await register()

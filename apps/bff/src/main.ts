@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { Logger, PinoLogger } from 'nestjs-pino'
 import { setupApiDocs } from './common/api-docs/api-docs'
+import { trustProxies } from './common/trusted-proxies'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
 import {
   createLoggerConfig,
@@ -48,6 +49,10 @@ async function bootstrap() {
 
   // Enable cookie parser middleware - required to parse cookies from requests
   app.use(cookieParser())
+  trustProxies(
+    app.getHttpAdapter().getInstance(),
+    process.env.BFF_TRUSTED_PROXIES
+  )
 
   const corsOrigin = process.env.FRONTEND_URL
 
