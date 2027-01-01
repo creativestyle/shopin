@@ -108,6 +108,9 @@ export class DataSourceFactory {
       layoutService: cms?.layoutService ?? notConfigured('cms'),
       paymentService:
         this.port('psp')?.getServices().paymentService ?? notConfigured('psp'),
+      botProtectionService:
+        this.port('bot-protection')?.getServices().botProtectionService ??
+        notConfigured('bot-protection'),
     }
   }
 
@@ -131,11 +134,12 @@ export class DataSourceFactory {
       demo: this.integrations.shop.demo,
       selection: this.request.key,
       integrations: {
-        commerce: this.commerceId(),
-        search: id('search'),
-        cms: id('cms'),
-        psp: id('psp'),
-        auth: id('auth'),
+        'commerce': this.commerceId(),
+        'search': id('search'),
+        'cms': id('cms'),
+        'psp': id('psp'),
+        'auth': id('auth'),
+        'bot-protection': id('bot-protection'),
       },
       unavailable: Object.fromEntries(
         CATEGORIES.filter((category) => !this.isAvailable(category)).map(

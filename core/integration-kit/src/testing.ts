@@ -36,6 +36,10 @@ import {
 } from '@core/contracts/order/order'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import type { PortServices } from './index'
+export {
+  botProtectionContract,
+  type BotProtectionContractTarget,
+} from './testing/bot-protection'
 
 interface Schema {
   safeParse(value: unknown): {

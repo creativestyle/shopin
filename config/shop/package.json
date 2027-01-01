@@ -24,6 +24,7 @@
   "dependencies": {
     "@core/integration-kit": "*",
     "@integrations/mock-auth": "*",
+    "@integrations/mock-bot-protection": "*",
     "@integrations/mock-cms": "*",
     "@integrations/mock-commerce": "*",
     "@integrations/mock-psp": "*"

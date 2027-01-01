@@ -60,7 +60,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | **core/contracts**    | **Shared interfaces, types, and Zod schemas** consumed by apps and integrations (API contracts, request/response shapes).                                    | [core/contracts/README.md](core/contracts/README.md)                                                                                                                                 |
 | **core/** (other)     | i18n, logger, ESLint/Prettier/TypeScript configs.                                                                                                            | See each package in `core/`                                                                                                                                                          |
 | **config/constants**  | Shared constants and types (data source, auth, i18n).                                                                                                        | [config/constants/README.md](config/constants/README.md)                                                                                                                             |
-| **integrations/**     | Data sources per vendor and category: commercetools (core, commerce, auth), algolia (search), contentful (cms, demo), mock (core, commerce, cms, psp, auth). | [contentful](integrations/contentful/cms/README.md), [contentful-demo](integrations/contentful/demo/README.md), [commercetools](integrations/commercetools/commerce/README.md), etc. |
+| **integrations/**     | Data sources per vendor and category: commercetools (core, commerce, auth), algolia (search), contentful (cms, demo), mock (core, each category but search). | [contentful](integrations/contentful/cms/README.md), [contentful-demo](integrations/contentful/demo/README.md), [commercetools](integrations/commercetools/commerce/README.md), etc. |
 | **demo/**             | Optional demo packages (data-source selector, demo notice, sample tracking tags). Can be removed for production.                                             | [demo/README.md](demo/README.md)                                                                                                                                                     |
 
 ## Scripts
@@ -93,7 +93,8 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 Each integration's tests live in its package and run on `node:test`. The commerce contract (`commerceContract` in
 [core/integration-kit/src/testing.ts](core/integration-kit/src/testing.ts)) runs against every commerce integration:
 the whole suite against the mock, its catalog part (`commerceCatalogContract`) against commercetools through a fake API.
-The payment contract (`paymentContract`, same file) runs against the mock payment integration. The timeout check
+The payment contract (`paymentContract`, same file) runs against the mock payment integration, and the bot protection
+contract (`botProtectionContract`, same entry) against the mock bot protection. The timeout check
 (`hungCallContract`, same file) runs once per call type against an integration's client: today commercetools'.
 
 - **CI** ("Integrations (mock)") runs `npm run integrations:check` with the committed config: the mock integrations,

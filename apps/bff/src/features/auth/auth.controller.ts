@@ -60,6 +60,8 @@ import {
 import { ZodBody } from '../../common/validation'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { CsrfTokenCleanupInterceptor } from '../csrf/csrf-token-cleanup.interceptor'
+import { BotProtected } from './bot-protection.guard'
+import { SignInAttempts } from './sign-in-attempts'
 import {
   AuthLoggerService,
   authLogContextFromRequest,
@@ -79,10 +81,12 @@ export class AuthController {
     private readonly cartIdService: CartIdService,
     private readonly wishlistService: WishlistService,
     private readonly wishlistIdService: WishlistIdService,
-    private readonly authLogger: AuthLoggerService
+    private readonly authLogger: AuthLoggerService,
+    private readonly signInAttempts: SignInAttempts
   ) {}
 
   @Post('login')
+  @BotProtected('login')
   @UseCsrfGuard()
   @UseInterceptors(CsrfTokenCleanupInterceptor)
   @HttpCode(HttpStatus.OK)
@@ -115,16 +119,19 @@ export class AuthController {
             ? 'error'
             : 'unknown',
       () =>
-        this.handleAuthWithCartSetup(
-          req,
-          'login',
-          () => this.authService.login(loginRequest),
-          LoginResponseSchema
+        this.signInAttempts.settle(loginRequest.email, () =>
+          this.handleAuthWithCartSetup(
+            req,
+            'login',
+            () => this.authService.login(loginRequest),
+            LoginResponseSchema
+          )
         )
     )
   }
 
   @Post('register')
+  @BotProtected('register')
   @UseCsrfGuard()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
@@ -313,6 +320,7 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @BotProtected('forgot_password')
   @UseCsrfGuard()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
@@ -366,6 +374,7 @@ export class AuthController {
   }
 
   @Post('resend-verification-email')
+  @BotProtected('resend_verification_email')
   @UseCsrfGuard()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({

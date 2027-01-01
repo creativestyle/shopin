@@ -88,6 +88,7 @@ import type {
 } from '@core/contracts/content/layout'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
 import type { SearchProvider } from '@core/contracts/product-search/search-provider'
+import type { BotProtectionService } from '@core/contracts/auth/bot-protection'
 
 // Define service interfaces for type safety
 export interface ProductService {
@@ -537,6 +538,7 @@ export interface AllServices {
   pageService: PageService
   layoutService: LayoutService
   searchService: SearchProvider
+  botProtectionService: BotProtectionService
 }
 
 // All auth services record - add new auth services here and they'll be available to all providers

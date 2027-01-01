@@ -31,7 +31,7 @@ describe('wishlist keys across commerce integrations', () => {
 
   it('gives another commerce its own keys (mock: as on main), so a switch keeps both wishlists', () => {
     const mock = new WishlistKeyService(
-      selectionFor(DEMO, 'mock_none_none_none_none')
+      selectionFor(DEMO, 'mock_none_none_none_none_none')
     )
     const acme = new WishlistKeyService(selectionFor(DEMO, undefined))
 

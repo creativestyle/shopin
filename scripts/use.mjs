@@ -23,6 +23,10 @@ const USAGE =
   "       (e.g. npm run use commerce mock auth mock)\n" +
   "       npm run use demo [off]";
 
+/** A key as the config writes it: quoted only when it must be (`"bot-protection"`). */
+export const keyText = (key, quote) =>
+  /^[A-Za-z_$][\w$]*$/.test(key) ? key : `${quote}${key}${quote}`;
+
 const literal = (value, quote = "'") =>
   Array.isArray(value)
     ? `[${value.map((v) => literal(v, quote)).join(", ")}]`
@@ -30,10 +34,7 @@ const literal = (value, quote = "'") =>
       ? `${quote}${value}${quote}`
       : value && typeof value === "object"
         ? `{ ${Object.entries(value)
-            .map(
-              ([k, v]) =>
-                `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : literal(k, quote)}: ${literal(v, quote)}`,
-            )
+            .map(([k, v]) => `${keyText(k, quote)}: ${literal(v, quote)}`)
             .join(", ")} }`
         : String(value);
 
@@ -150,7 +151,7 @@ async function nextConfig(root, config, args) {
 const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|\{[^\n]*?\}|true|false|null`;
 const keyLine = (key) =>
   new RegExp(
-    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*|\/\*.*\*\/)?)$(\r?\n|)`,
+    String.raw`^([ \t]*)(['"]?${key}['"]?:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*|\/\*.*\*\/)?)$(\r?\n|)`,
     "m",
   );
 const notOnOneLine = (key) => ({
@@ -209,7 +210,7 @@ function editConfigText(text, config, next) {
         keyLine(after),
         (_line, indent, name, value, rest, newline) =>
           `${indent}${name}${value}${/^[ \t]*,/.test(rest) ? rest : `,${rest}`}${newline || eol}` +
-          `${indent}${key}: ${literal(next[key], quote)},${eol}`,
+          `${indent}${keyText(key, quote)}: ${literal(next[key], quote)},${eol}`,
       );
     }
   }

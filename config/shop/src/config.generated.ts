@@ -5,5 +5,6 @@ export const config = {
   cms: "mock",
   psp: "mock",
   auth: "mock",
+  "bot-protection": "mock",
   returns: { enabled: true, windowDays: 14, cost: { USD: 0, EUR: 0 } },
 };

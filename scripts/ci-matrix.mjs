@@ -12,7 +12,7 @@ import {
   knownCategories,
 } from "@core/integration-kit/core";
 import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
-import { idOf, use, withDemo } from "./use.mjs";
+import { idOf, keyText, use, withDemo } from "./use.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -129,7 +129,10 @@ function writeConfig(root, config, own) {
     `import type { ShopConfig } from "@core/integration-kit";\n\nexport default {\n  demo: false,\n${own ? `  categories: ${JSON.stringify(own)},\n` : ""}${Object.entries(
       config,
     )
-      .map(([category, choice]) => `  ${category}: ${JSON.stringify(choice)},`)
+      .map(
+        ([category, choice]) =>
+          `  ${keyText(category, '"')}: ${JSON.stringify(choice)},`,
+      )
       .join(
         "\n",
       )}\n} satisfies ShopConfig${own?.length ? `<${own.map((c) => `"${c}"`).join(" | ")}>` : ""};\n`,

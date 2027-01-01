@@ -27,6 +27,7 @@ const installed = [
   stubPackage('mock', 'cms'),
   stubPackage('mock', 'psp'),
   stubPackage('mock', 'auth'),
+  stubPackage('mock', 'bot-protection'),
   stubPackage('acme', 'search'),
 ]
 
@@ -55,6 +56,9 @@ const ports: Record<string, unknown> = {
   'mock-auth': {
     getAuthServices: () => ({ loginService: { name: 'mock-login' } }),
   },
+  'mock-bot-protection': {
+    getServices: () => ({ botProtectionService: { name: 'mock-bots' } }),
+  },
   'acme-search': {
     getServices: () => ({ searchService: { name: 'acme-search' } }),
   },
@@ -73,11 +77,12 @@ function createFactory(config: Record<string, unknown>, packages = installed) {
 }
 
 const allMock = {
-  demo: false,
-  commerce: 'mock',
-  cms: 'mock',
-  psp: 'mock',
-  auth: 'mock',
+  'demo': false,
+  'commerce': 'mock',
+  'cms': 'mock',
+  'psp': 'mock',
+  'auth': 'mock',
+  'bot-protection': 'mock',
 }
 
 describe('DataSourceFactory', () => {
@@ -88,6 +93,7 @@ describe('DataSourceFactory', () => {
     expect(services.cartService).toEqual({ name: 'mock-cart' })
     expect(services.pageService).toEqual({ name: 'mock-page' })
     expect(services.paymentService).toEqual({ name: 'mock-payment' })
+    expect(services.botProtectionService).toEqual({ name: 'mock-bots' })
     expect(factory.getAuthServices()).toEqual({
       loginService: { name: 'mock-login' },
     })
@@ -132,6 +138,9 @@ describe('DataSourceFactory', () => {
     expect(() => factory.getServices().pageService.getPage).toThrow(
       'No cms integration is configured'
     )
+    expect(() => factory.getServices().botProtectionService.verify).toThrow(
+      'No bot-protection integration is configured'
+    )
     expect(() => factory.getAuthServices().loginService).toThrow(
       'No auth integration is configured'
     )
@@ -143,11 +152,12 @@ describe('DataSourceFactory', () => {
       selection: 'shop',
       // no search integration: the commerce integration's own search
       integrations: {
-        commerce: 'mock',
-        search: null,
-        cms: 'mock',
-        psp: 'mock',
-        auth: 'mock',
+        'commerce': 'mock',
+        'search': null,
+        'cms': 'mock',
+        'psp': 'mock',
+        'auth': 'mock',
+        'bot-protection': 'mock',
       },
       unavailable: {},
       leftOut: {},
@@ -156,11 +166,12 @@ describe('DataSourceFactory', () => {
       createFactory({ demo: false, commerce: 'mock' }).getCapabilities()
         .integrations
     ).toEqual({
-      commerce: 'mock',
-      search: null,
-      cms: null,
-      psp: null,
-      auth: null,
+      'commerce': 'mock',
+      'search': null,
+      'cms': null,
+      'psp': null,
+      'auth': null,
+      'bot-protection': null,
     })
   })
 
@@ -249,18 +260,21 @@ describe('DataSourceFactory platform failures', () => {
   })
   const failing = { fail: jest.fn(async () => Promise.reject(platformError)) }
   const failingPorts: Record<string, unknown> = {
-    commerce: {
+    'commerce': {
       getServices: () => ({
         cartService: failing,
         productSearchService: failing,
       }),
     },
-    cms: {
+    'cms': {
       getServices: () => ({ pageService: failing, layoutService: failing }),
     },
-    psp: { getServices: () => ({ paymentService: failing }) },
-    search: { getServices: () => ({ searchService: failing }) },
-    auth: { getAuthServices: () => ({ loginService: failing }) },
+    'psp': { getServices: () => ({ paymentService: failing }) },
+    'search': { getServices: () => ({ searchService: failing }) },
+    'auth': { getAuthServices: () => ({ loginService: failing }) },
+    'bot-protection': {
+      getServices: () => ({ botProtectionService: failing }),
+    },
   }
   const classifyError = (error: unknown) =>
     (error as { statusCode?: number }).statusCode === 503
@@ -269,7 +283,7 @@ describe('DataSourceFactory platform failures', () => {
 
   function integrationsWith(withClassifier: boolean) {
     const packages = (
-      ['commerce', 'cms', 'psp', 'search', 'auth'] as const
+      ['commerce', 'cms', 'psp', 'search', 'auth', 'bot-protection'] as const
     ).map((category) => {
       const stub = stubPackage('vendor', category)
       return withClassifier
@@ -278,12 +292,13 @@ describe('DataSourceFactory platform failures', () => {
     })
     return resolveIntegrations(
       {
-        demo: false,
-        commerce: 'vendor',
-        cms: 'vendor',
-        psp: 'vendor',
-        search: 'vendor',
-        auth: 'vendor',
+        'demo': false,
+        'commerce': 'vendor',
+        'cms': 'vendor',
+        'psp': 'vendor',
+        'search': 'vendor',
+        'auth': 'vendor',
+        'bot-protection': 'vendor',
       },
       packages
     )
@@ -311,11 +326,13 @@ describe('DataSourceFactory platform failures', () => {
   }
 
   const calls = {
-    commerce: (f: DataSourceFactory) => f.getServices().cartService,
-    cms: (f: DataSourceFactory) => f.getServices().pageService,
-    psp: (f: DataSourceFactory) => f.getServices().paymentService,
-    search: (f: DataSourceFactory) => f.getServices().searchService,
-    auth: (f: DataSourceFactory) => f.getAuthServices().loginService,
+    'commerce': (f: DataSourceFactory) => f.getServices().cartService,
+    'cms': (f: DataSourceFactory) => f.getServices().pageService,
+    'psp': (f: DataSourceFactory) => f.getServices().paymentService,
+    'search': (f: DataSourceFactory) => f.getServices().searchService,
+    'auth': (f: DataSourceFactory) => f.getAuthServices().loginService,
+    'bot-protection': (f: DataSourceFactory) =>
+      f.getServices().botProtectionService,
   }
 
   it.each(Object.entries(calls))(

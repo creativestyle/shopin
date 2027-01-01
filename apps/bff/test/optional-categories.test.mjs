@@ -1,4 +1,4 @@
-// A shop of the mock's commerce alone, leaving out cms, psp and auth (patched into the built wiring before it loads):
+// A shop of the mock's commerce alone, leaving out every other category (patched into the built wiring before it loads):
 // their routes are not mounted, capabilities report no integration for them, and the store config offers no sign-in.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,7 +20,7 @@ Object.assign(process.env, {
 })
 
 const wiring = createRequire(import.meta.url)('@config/shop')
-// commerce on the mock; cms, psp, auth (and search) left out
+// commerce on the mock; every other category left out
 const CASES = onlyTheMock(wiring, ['commerce'])
 // Not built at all when a case cannot run: nothing starts
 const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
@@ -62,11 +62,12 @@ test(
       .get('/bff/capabilities')
       .expect(200)
     assert.deepEqual(body.integrations, {
-      commerce: 'mock',
-      search: null,
-      cms: null,
-      psp: null,
-      auth: null,
+      'commerce': 'mock',
+      'search': null,
+      'cms': null,
+      'psp': null,
+      'auth': null,
+      'bot-protection': null,
     })
   }
 )

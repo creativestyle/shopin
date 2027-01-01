@@ -285,11 +285,12 @@ export const DEMO_INTEGRATIONS = {
  * search.
  */
 export const DEMO_DEFAULTS = {
-  commerce: 'mock',
-  search: null,
-  cms: 'mock',
-  psp: 'mock',
-  auth: 'mock',
+  'commerce': 'mock',
+  'search': null,
+  'cms': 'mock',
+  'psp': 'mock',
+  'auth': 'mock',
+  'bot-protection': 'mock',
 } as const
 
 /**

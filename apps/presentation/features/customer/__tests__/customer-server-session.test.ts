@@ -44,7 +44,11 @@ function respond(status: number, body?: unknown) {
 // The shop has one auth integration and takes any session; the demo takes only the request's
 describe.each([
   ['the shop', null, 'signed-in'],
-  ['the demo', { defaultSelection: 'acme_none_mock_mock_acme' }, 'unknown'],
+  [
+    'the demo',
+    { defaultSelection: 'acme_none_mock_mock_acme_none' },
+    'unknown',
+  ],
 ] as const)('getServerSession as %s', (_, demo, withOtherAuth) => {
   beforeEach(() => {
     jest.clearAllMocks()

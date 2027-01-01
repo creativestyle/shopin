@@ -61,6 +61,11 @@ export function hasLiveAccessToken(
 export const CSRF_TOKEN_HEADER_NAME = 'X-CSRF-Token'
 
 /**
+ * Header with the token of a solved bot protection challenge
+ */
+export const BOT_PROTECTION_TOKEN_HEADER_NAME = 'X-Bot-Protection-Token'
+
+/**
  * Refresh token max age in milliseconds (200 days)
  */
 export const REFRESH_TOKEN_MAX_AGE = 200 * 24 * 60 * 60 * 1000

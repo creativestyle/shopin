@@ -34,6 +34,7 @@ export type AuthFailureReason =
   | 'unauthorized'
   | 'unknown'
   | 'error'
+  | 'bot_challenge_failed'
 
 /** Base fields shared by all auth log contexts. */
 export interface AuthLogContextBase {

@@ -50,7 +50,10 @@ test(
       writeConfig(
         root,
         Object.entries({ ...config, ...changes, auth: "commercetools" })
-          .map(([key, value]) => `  ${key}: ${JSON.stringify(value)},`)
+          .map(
+            ([key, value]) =>
+              `  ${JSON.stringify(key)}: ${JSON.stringify(value)},`,
+          )
           .join("\n"),
       );
     // commercetools commerce needs its storeKeys, which use cannot give: written into the config, as by hand
