@@ -3,7 +3,14 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, request } from 'node:http'
+import { installed } from '@config/shop'
 import { skip, startBff } from './support/start-bff.mjs'
+
+/** `skip`, or the reason when the config leaves `category` out: its routes are not mounted then. */
+const skipWithout = (category) =>
+  skip ||
+  (!installed.some((i) => i.integration.descriptor.category === category) &&
+    `needs the mock's ${category} (not installed)`)
 
 const SECRET = 'internal-secret'
 const LIMITS = {
@@ -160,16 +167,16 @@ test('the IPv6 addresses of one /64 share a limit', { skip }, async () => {
   assert.equal(await readAs(router, '2001:db8:1:3::1'), 200)
 })
 
-for (const [method, path] of [
-  ['POST', 'auth/login'],
-  ['POST', 'auth/register'],
-  ['PUT', 'customer/me/password'],
-  ['POST', 'cart/discount-code'],
-  ['POST', 'payment/initiate'],
+for (const [method, path, category] of [
+  ['POST', 'auth/login', 'auth'],
+  ['POST', 'auth/register', 'auth'],
+  ['PUT', 'customer/me/password', 'commerce'],
+  ['POST', 'cart/discount-code', 'commerce'],
+  ['POST', 'payment/initiate', 'psp'],
 ]) {
   test(
     `${method} ${path} is limited per shopper, also with the internal secret`,
-    { skip },
+    { skip: skipWithout(category) },
     async () => {
       // Refused for its missing CSRF token, but counted
       const send = async (client) => {
@@ -189,7 +196,7 @@ for (const [method, path] of [
 
 test(
   "auth logs hash the shopper's address, whatever the shopper claims",
-  { skip },
+  { skip: skipWithout('auth') },
   async (t) => {
     const open = await start({
       BFF_RATE_LIMIT_ENABLED: 'false',
