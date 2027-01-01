@@ -7,12 +7,7 @@ export const TopBarItemApiResponseSchema = z.object({
 
 /** GraphQL response shape for layout header (topBarCollection) query. */
 export const HeaderLayoutApiResponseSchema = z.object({
-  topBarCollection: z
-    .object({
-      items: z.array(TopBarItemApiResponseSchema).optional().nullable(),
-    })
-    .optional()
-    .nullable(),
+  topBarCollection: z.object({ items: z.array(TopBarItemApiResponseSchema) }),
 })
 
 export type TopBarItemApiResponse = z.infer<typeof TopBarItemApiResponseSchema>

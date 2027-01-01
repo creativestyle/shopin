@@ -10,17 +10,10 @@ import type {
 } from '@core/contracts/product-search/search-provider'
 import { SUGGESTION_FETCH_SIZE } from '@core/contracts/product-search/search-provider'
 import { extractQuerySuggestions } from '@core/contracts/product-search/suggestion-utils'
+import { parseAnswer } from '@core/integration-kit'
 import type { AlgoliaClient } from './create-algolia-client'
-import type { SearchResponse } from './create-algolia-client'
-import {
-  type AlgoliaProductHit,
-  mapAlgoliaHitToProduct,
-} from './mappers/algolia-hit-to-product'
-import {
-  type AttributeMetadata,
-  mapAlgoliaFacets,
-  mergeAlgoliaFacets,
-} from './mappers/algolia-facets'
+import { mapAlgoliaHitToProduct } from './mappers/algolia-hit-to-product'
+import { mapAlgoliaFacets, mergeAlgoliaFacets } from './mappers/algolia-facets'
 import {
   algoliaPriceMoney,
   mapAlgoliaPriceRange,
@@ -34,6 +27,15 @@ import {
   resolveAlgoliaSortIndex,
 } from './mappers/algolia-query-utils'
 import { buildAlgoliaAssortmentFilter } from './mappers/algolia-assortment'
+import {
+  type AlgoliaPriceStats,
+  type AttributeMetadata,
+  CountsSchema,
+  PriceStatsSchema,
+  SettingsSchema,
+  resultsSchema,
+  suggestionsSchema,
+} from './schemas'
 
 /** Algolia pages only the first `paginationLimitedTo` hits: its default, which the index sync leaves as it is */
 const PAGINATION_LIMITED_TO = 1_000
@@ -67,14 +69,13 @@ export class AlgoliaSearchService implements SearchProvider {
       const settings = await this.client.getSettings({
         indexName: this.indexName,
       })
-      const userData = settings.userData as
-        | { filterableAttributes?: AttributeMetadata[] }
-        | undefined
-      this.attributeMetadataCache = userData?.filterableAttributes ?? []
+      this.attributeMetadataCache =
+        parseAnswer('algolia settings.get', SettingsSchema, settings).userData
+          ?.filterableAttributes ?? []
     } catch {
       // getSettings requires the `settings` ACL which search-only API keys
-      // do not have. Fall back to empty metadata — search still works, but
-      // facet labels won't be enriched with display names.
+      // do not have, and what the sync wrote may not match. Fall back to empty
+      // metadata: search still works, without its filters.
       this.attributeMetadataCache = []
     }
     this.attributeMetadataCachedAt = Date.now()
@@ -88,19 +89,23 @@ export class AlgoliaSearchService implements SearchProvider {
   ): Promise<string[]> {
     const { nameAttr } = buildAlgoliaFieldNames(language)
 
-    const response: SearchResponse<AlgoliaProductHit> =
-      await this.client.searchSingleIndex({
-        indexName: this.indexName,
-        searchParams: {
-          query,
-          hitsPerPage: SUGGESTION_FETCH_SIZE,
-          attributesToRetrieve: [nameAttr],
-          attributesToHighlight: [],
-          restrictSearchableAttributes: [nameAttr],
-          typoTolerance: false,
-          facetFilters: [buildAlgoliaAssortmentFilter(language)],
-        },
-      })
+    const answer = await this.client.searchSingleIndex({
+      indexName: this.indexName,
+      searchParams: {
+        query,
+        hitsPerPage: SUGGESTION_FETCH_SIZE,
+        attributesToRetrieve: [nameAttr],
+        attributesToHighlight: [],
+        restrictSearchableAttributes: [nameAttr],
+        typoTolerance: false,
+        facetFilters: [buildAlgoliaAssortmentFilter(language)],
+      },
+    })
+    const response = parseAnswer(
+      'algolia search.suggestions',
+      suggestionsSchema(language),
+      answer
+    )
 
     const names = response.hits
       .map((hit) => hit[nameAttr])
@@ -175,7 +180,7 @@ export class AlgoliaSearchService implements SearchProvider {
     // Every query keeps to the language's store assortment
     const storeFilters = [buildAlgoliaAssortmentFilter(language)]
 
-    const mainQuery = this.client.searchSingleIndex<AlgoliaProductHit>({
+    const mainQuery = this.client.searchSingleIndex({
       indexName: sortIndexName,
       searchParams: {
         query,
@@ -191,7 +196,7 @@ export class AlgoliaSearchService implements SearchProvider {
     })
 
     const unfilteredQuery = hasActiveFilters
-      ? this.client.searchSingleIndex<AlgoliaProductHit>({
+      ? this.client.searchSingleIndex({
           indexName: this.indexName,
           searchParams: {
             query,
@@ -204,7 +209,7 @@ export class AlgoliaSearchService implements SearchProvider {
         })
       : Promise.resolve(null)
 
-    const [response, unfiltered, priceStats] = await Promise.all([
+    const [results, counts, priceStats] = await Promise.all([
       mainQuery,
       unfilteredQuery,
       this.getPriceStats(
@@ -215,6 +220,13 @@ export class AlgoliaSearchService implements SearchProvider {
         numericFilters
       ),
     ])
+    const response = parseAnswer(
+      'algolia search.results',
+      resultsSchema(language),
+      results
+    )
+    const unfiltered =
+      counts && parseAnswer('algolia search.counts', CountsSchema, counts)
     const priceRange = mapAlgoliaPriceRange(
       priceStats,
       priceField,
@@ -235,7 +247,7 @@ export class AlgoliaSearchService implements SearchProvider {
       products,
       facets,
       priceRange,
-      total: response.nbHits ?? 0,
+      total: response.nbHits,
       maxPageableResults: PAGINATION_LIMITED_TO,
     }
   }
@@ -246,12 +258,12 @@ export class AlgoliaSearchService implements SearchProvider {
     priceField: string,
     facetFilters: string[][],
     numericFilters: string[]
-  ): Promise<SearchResponse<AlgoliaProductHit>> {
+  ): Promise<AlgoliaPriceStats> {
     const priceNumericFilters = numericFilters.filter(
       (f) => !f.includes(priceField)
     )
 
-    return this.client.searchSingleIndex<AlgoliaProductHit>({
+    const answer = await this.client.searchSingleIndex({
       indexName: this.indexName,
       searchParams: {
         query,
@@ -265,5 +277,6 @@ export class AlgoliaSearchService implements SearchProvider {
         }),
       },
     })
+    return parseAnswer('algolia search.priceStats', PriceStatsSchema, answer)
   }
 }

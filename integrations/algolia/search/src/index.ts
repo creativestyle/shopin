@@ -17,16 +17,11 @@ export type { AlgoliaServiceProvider } from './interfaces'
 
 export { AlgoliaSearchService } from './algolia-search.service'
 
-export {
-  type AlgoliaProductHit,
-  mapAlgoliaHitToProduct,
-} from './mappers/algolia-hit-to-product'
+export type { AlgoliaProductHit, AttributeMetadata } from './schemas'
 
-export {
-  type AttributeMetadata,
-  mapAlgoliaFacets,
-  mergeAlgoliaFacets,
-} from './mappers/algolia-facets'
+export { mapAlgoliaHitToProduct } from './mappers/algolia-hit-to-product'
+
+export { mapAlgoliaFacets, mergeAlgoliaFacets } from './mappers/algolia-facets'
 
 export {
   algoliaPriceMoney,

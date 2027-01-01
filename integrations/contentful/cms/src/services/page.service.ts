@@ -1,11 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { ClientError } from 'graphql-request'
+import { z } from 'zod'
+import { parseAnswer } from '@core/integration-kit'
 import type { ContentPageResponse } from '@core/contracts/content/page'
 import type { TeaserResponse } from '@core/contracts/content/teaser'
 import { ContentfulGraphQLClientService } from '../client/contentful-graphql-client.service'
 import { DEMO_DATA_COMMAND } from '../constants/demo-data'
 import {
+  AssetItemSchema,
+  EntryItemSchema,
   PageCollectionApiResponseSchema,
   TeaserEntryApiResponseSchema,
 } from '../schemas'
@@ -18,7 +22,6 @@ import { mapPageItemToContentPageResponse } from '../mappers/page'
 import { PageBySlugQuery } from '../graphql/page-by-slug.query'
 import { AssetsByIdQuery } from '../graphql/assets-by-id.query'
 import { EntriesByIdQuery } from '../graphql/entries-by-id.query'
-import type { AssetItem, EntryItem } from '../schemas'
 import { ContentfulBaseService } from './contentful-base.service'
 
 @Injectable()
@@ -59,20 +62,22 @@ export class PageService extends ContentfulBaseService {
       throw err
     }
 
-    const parsed = PageCollectionApiResponseSchema.parse(data)
-    const pageItems = parsed?.pageCollection?.items ?? []
-    const page = pageItems[0]
+    const { pageCollection } = parseAnswer(
+      'contentful page.get',
+      PageCollectionApiResponseSchema,
+      data
+    )
+    const page = pageCollection.items[0]
 
     if (!page) {
       throw new NotFoundException('Page not found')
     }
 
+    // Sets the links on the entries in place: the parsed page holds the same ones
     await this.resolveLinksInPageData(data, localeOrDefault, preview)
-    const parsedWithAssets = PageCollectionApiResponseSchema.parse(data)
-    const pageWithAssets = parsedWithAssets?.pageCollection?.items?.[0] ?? page
 
     const components: TeaserResponse[] = (
-      pageWithAssets.componentsCollection?.items ?? []
+      page.componentsCollection?.items ?? []
     ).flatMap((entry: unknown): TeaserResponse[] => {
       // Validate each teaser independently so one bad entry does not break the whole page.
       const parsedTeaser = TeaserEntryApiResponseSchema.safeParse(entry)
@@ -98,7 +103,7 @@ export class PageService extends ContentfulBaseService {
       return mappedTeaser == null ? [] : [mappedTeaser]
     })
 
-    return mapPageItemToContentPageResponse(pageWithAssets, components)
+    return mapPageItemToContentPageResponse(page, components)
   }
 
   /**
@@ -116,16 +121,18 @@ export class PageService extends ContentfulBaseService {
       return
     }
     const [assets, entries] = await Promise.all([
-      this.fetchByIds<AssetItem>(
+      this.fetchByIds(
         AssetsByIdQuery,
         'assetCollection',
+        AssetItemSchema,
         assetIds,
         locale,
         preview
       ),
-      this.fetchByIds<EntryItem>(
+      this.fetchByIds(
         EntriesByIdQuery,
         'entryCollection',
+        EntryItemSchema,
         entryIds,
         locale,
         preview
@@ -139,6 +146,7 @@ export class PageService extends ContentfulBaseService {
   private async fetchByIds<T>(
     query: string,
     collection: 'assetCollection' | 'entryCollection',
+    item: z.ZodType<T>,
     ids: string[],
     locale: string,
     preview: boolean
@@ -147,10 +155,16 @@ export class PageService extends ContentfulBaseService {
       return []
     }
     try {
-      const response = await this.request<
-        Partial<Record<typeof collection, { items?: T[] }>>
-      >(query, { ids, limit: ids.length, locale }, preview)
-      return response?.[collection]?.items ?? []
+      const answer = await this.request(
+        query,
+        { ids, limit: ids.length, locale },
+        preview
+      )
+      return parseAnswer(
+        'contentful page.links',
+        z.object({ [collection]: z.object({ items: z.array(item) }) }),
+        answer
+      )[collection]!.items
     } catch (err) {
       this.logger.warn(
         { err, collection },

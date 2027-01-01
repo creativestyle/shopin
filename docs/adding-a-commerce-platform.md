@@ -134,6 +134,11 @@ stand-ins for what the BFF provides (language, the commerce session's owner, a l
 its timeout, as the kind `timeout`. It is not part of `commerceContract`, so run it once per call type on fake timers,
 as `integrations/commercetools/core/src/__tests__/timeout.spec.ts` does. It needs no account and stays in `test`.
 
+Read every answer of your platform with `parseAnswer(call, schema, answer)` from `@core/integration-kit`: one that does
+not match then answers 502, and the log names the call and the field. `malformedAnswerContract` checks it: it runs your
+calls on a faked platform with each field wrong in turn, and returns every one that is not refused. List what you leave
+out on purpose in `tolerated`. `integrations/algolia/search/src/__tests__/malformed-answers.spec.ts` shows the wiring.
+
 The mock needs no account, so its run is part of `npm run test`. Against a real platform:
 
 - **Keep it out of `test`.** `npm run test` and the CI matrix run without your credentials (turbo passes no

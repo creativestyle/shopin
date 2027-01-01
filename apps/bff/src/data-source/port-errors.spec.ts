@@ -1,6 +1,9 @@
-import { HttpException } from '@nestjs/common'
-import type { PortErrorKind } from '@core/integration-kit'
-import { portError, translateErrors } from './port-errors'
+import { HttpException, type ArgumentsHost } from '@nestjs/common'
+import { z } from 'zod'
+import { parseAnswer, type PortErrorKind } from '@core/integration-kit'
+import { HttpErrorFilter } from '../common/filters/http-exception.filter'
+import { createLoggerConfig } from '../common/logger/logger.config'
+import { isPlatformFailure, portError, translateErrors } from './port-errors'
 
 const platformError = Object.assign(new Error('upstream said no'), {
   statusCode: 503,
@@ -152,5 +155,69 @@ describe('translateErrors', () => {
     await port.fail(new Error('x')).catch(() => undefined)
     expect(service.calls).toBe(1)
     expect(port.calls).toBe(1)
+  })
+})
+
+describe('an answer that does not match its schema', () => {
+  const EMAIL = 'jane.doe@example.com'
+  const cartService = {
+    getCart: async () =>
+      parseAnswer(
+        'vendor carts.get',
+        z.object({
+          byEmail: z.record(z.string(), z.object({ id: z.string() })),
+        }),
+        { byEmail: { [EMAIL]: { id: 4930123456 } } }
+      ),
+  }
+
+  /** The body the shopper's request is answered with, and what the request's log line carries of the error. */
+  function answered(error: unknown) {
+    const request = { headers: {} }
+    const json = jest.fn()
+    const status = jest.fn(() => ({ json }))
+    new HttpErrorFilter().catch(error, {
+      switchToHttp: () => ({
+        getRequest: () => request,
+        getResponse: () => ({ status }),
+      }),
+    } as unknown as ArgumentsHost)
+    const { customProps } = createLoggerConfig().pinoHttp as {
+      customProps: (request: unknown) => { exception?: unknown }
+    }
+    return {
+      body: json.mock.calls[0]?.[0],
+      logged: customProps(request).exception,
+    }
+  }
+
+  it.each([
+    ['without a classifier', undefined],
+    ['whatever the classifier says', () => 'not-found' as const],
+  ])(
+    'is a 502 with the fixed body %s, and no platform failure',
+    async (_, classify) => {
+      const error = await translateErrors({ cartService }, classify)
+        .cartService.getCart()
+        .catch((e: unknown) => e)
+
+      expect(answered(error).body).toEqual({
+        statusCode: 502,
+        message: 'Bad gateway',
+      })
+      expect(isPlatformFailure(error)).toBe(false)
+    }
+  )
+
+  it('is logged with the call, the path and the code, and no value of the answer', async () => {
+    const error = await translateErrors({ cartService })
+      .cartService.getCart()
+      .catch((e: unknown) => e)
+
+    expect(answered(error).logged).toEqual({
+      status: 502,
+      code: 'BadGatewayException',
+      upstream: { code: 'vendor carts.get byEmail.*.id invalid_type' },
+    })
   })
 })
